@@ -1,1 +1,0 @@
-# fdt-cv-studio-v1
