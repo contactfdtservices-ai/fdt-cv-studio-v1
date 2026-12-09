@@ -20,10 +20,13 @@ const fields = [
   },
 ] as const;
 
+const TAILLE_MAX_PDF = 5 * 1024 * 1024;
+
 export default function NouveauDossierPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [formations, setFormations] = useState<Formation[]>([]);
+  const [fichierNom, setFichierNom] = useState("");
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -43,8 +46,19 @@ export default function NouveauDossierPage() {
       Object.values(formation).some((value) => value.trim() !== ""),
     );
 
+    const brut = formData.get("cv");
+    const pdf = brut instanceof File && brut.size > 0 ? brut : null;
+    if (pdf && (pdf.type !== "application/pdf" || pdf.size > TAILLE_MAX_PDF)) {
+      setFeedback({
+        type: "error",
+        message: "Le CV doit être un PDF de 5 Mo maximum.",
+      });
+      setIsSaving(false);
+      return;
+    }
+
     try {
-      const { error } = await supabase.from("dossiers").insert({
+      const ligne = {
         nom: formData.get("nom"),
         prenom: formData.get("prenom"),
         email: formData.get("email"),
@@ -52,7 +66,12 @@ export default function NouveauDossierPage() {
         statut: "En cours",
         experiences: savedExperiences,
         formations: savedFormations,
-      });
+      };
+      // On ne redemande l'id que si un PDF est à rattacher (évite toute dépendance inutile aux droits de lecture).
+      const requete = supabase.from("dossiers").insert(ligne);
+      const { data, error } = pdf
+        ? await requete.select("id").single()
+        : { data: null, error: (await requete).error };
 
       if (error) {
         setFeedback({
@@ -62,12 +81,37 @@ export default function NouveauDossierPage() {
         return;
       }
 
+      let avertissement = "";
+      if (pdf) {
+        const id = (data as { id?: string } | null)?.id;
+        if (!id) {
+          avertissement = " Le PDF n’a pas pu être rattaché (identifiant du dossier introuvable).";
+        } else {
+          const chemin = `${id}.pdf`;
+          const depot = await supabase.storage
+            .from("cv-clients")
+            .upload(chemin, pdf, { contentType: "application/pdf", upsert: false });
+          if (depot.error) {
+            avertissement = ` Le PDF n’a pas été importé : ${depot.error.message}`;
+          } else {
+            const maj = await supabase
+              .from("dossiers")
+              .update({ cv_path: chemin })
+              .eq("id", id);
+            if (maj.error) {
+              avertissement = ` PDF importé, mais non référencé dans le dossier : ${maj.error.message}`;
+            }
+          }
+        }
+      }
+
       form.reset();
+      setFichierNom("");
       setExperiences([]);
       setFormations([]);
       setFeedback({
-        type: "success",
-        message: "Le dossier a été enregistré avec succès.",
+        type: avertissement ? "error" : "success",
+        message: `Le dossier a été enregistré avec succès.${avertissement}`,
       });
     } catch (error) {
       setFeedback({
@@ -129,7 +173,7 @@ export default function NouveauDossierPage() {
                     htmlFor={field.id}
                     className="mb-2 block text-[13px] font-medium text-[#34443b]"
                   >
-                    {field.label} <span className="text-[#b45f4a">*</span>
+                    {field.label} <span className="text-[#b45f4a]">*</span>
                   </label>
                   <input
                     id={field.id}
@@ -148,7 +192,7 @@ export default function NouveauDossierPage() {
                   htmlFor="email"
                   className="mb-2 block text-[13px] font-medium text-[#34443b]"
                 >
-                  Email <span className="text-[#b45f4a">*</span>
+                  Email <span className="text-[#b45f4a]">*</span>
                 </label>
                 <input
                   id="email"
@@ -166,7 +210,7 @@ export default function NouveauDossierPage() {
                   htmlFor="poste"
                   className="mb-2 block text-[13px] font-medium text-[#34443b]"
                 >
-                  Poste ciblé <span className="text-[#b45f4a">*</span>
+                  Poste ciblé <span className="text-[#b45f4a]">*</span>
                 </label>
                 <input
                   id="poste"
@@ -574,7 +618,7 @@ export default function NouveauDossierPage() {
                 CV du client
               </h2>
               <p className="mt-1 text-xs text-[#89958e]">
-                Ajoutez le CV existant au format PDF (facultatif).
+                Ajoutez le CV existant au format PDF, 5 Mo maximum (facultatif).
               </p>
             </div>
 
@@ -588,6 +632,9 @@ export default function NouveauDossierPage() {
                 type="file"
                 accept=".pdf,application/pdf"
                 aria-describedby="cv-help"
+                onChange={(event) =>
+                  setFichierNom(event.target.files?.[0]?.name ?? "")
+                }
                 className="absolute inset-0 size-full cursor-pointer opacity-0"
               />
               <span className="mb-3 flex size-11 items-center justify-center rounded-xl bg-[#eaf4ef] text-[#47785b] transition group-hover:bg-[#e1eee4]">
@@ -606,8 +653,14 @@ export default function NouveauDossierPage() {
                 </svg>
               </span>
               <span className="text-[13px] font-medium text-[#34443b]">
-                <span className="text-[#47785b]">Choisir un fichier</span> ou
-                le déposer ici
+                {fichierNom ? (
+                  <span className="text-[#315d47]">{fichierNom}</span>
+                ) : (
+                  <>
+                    <span className="text-[#47785b]">Choisir un fichier</span> ou
+                    le déposer ici
+                  </>
+                )}
               </span>
               <span id="cv-help" className="mt-1.5 text-xs text-[#89958e]">
                 Format PDF uniquement · Facultatif
