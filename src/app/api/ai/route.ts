@@ -1,24 +1,35 @@
 import { NextResponse } from "next/server";
-import { groqChat } from "@/lib/ai/groq";
+import { chatIA } from "@/lib/ai/groq";
+import { tacheAmeliorer, tacheLettre } from "@/lib/ai/taches";
 
 export async function POST(req: Request) {
-  if (!process.env.GROQ_API_KEY) {
-    return NextResponse.json({ error: "Clé GROQ manquante" }, { status: 500 });
+  let body: Record<string, unknown> | null;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
   }
-  const { system = "", prompt } = await req.json();
-  if (!prompt || typeof prompt !== "string" || prompt.length > 6000) {
-    return NextResponse.json({ error: "Texte vide ou trop long" }, { status: 400 });
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
   }
-  const res = await groqChat(String(system).slice(0, 2000), prompt);
-  if (res.status === 429) {
+
+  const tache =
+    body.tache === "ameliorer"
+      ? tacheAmeliorer(body)
+      : body.tache === "lettre"
+        ? tacheLettre(body)
+        : null;
+
+  if (!tache) {
     return NextResponse.json(
-      { error: "Limite Groq atteinte, réessayez dans une minute." },
-      { status: 429 }
+      { error: "Demande invalide ou informations insuffisantes" },
+      { status: 400 },
     );
   }
-  if (!res.ok) {
-    return NextResponse.json({ error: "Erreur IA" }, { status: 502 });
+
+  const resultat = await chatIA(tache.system, tache.prompt);
+  if (!resultat.ok) {
+    return NextResponse.json({ error: resultat.error }, { status: resultat.status });
   }
-  const data = await res.json();
-  return NextResponse.json({ text: data.choices?.[0]?.message?.content ?? "" });
+  return NextResponse.json({ text: resultat.text });
 }
