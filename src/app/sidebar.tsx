@@ -41,6 +41,9 @@ const navigationItems = [
 export default function Sidebar() {
   const pathname = usePathname();
 
+  // La page de connexion s'affiche sans menu.
+  if (pathname === "/connexion") return null;
+
   return (
     <aside className="flex w-full shrink-0 flex-col bg-[#172a25] px-5 py-6 text-white md:min-h-screen md:w-[248px] md:px-4">
       <Link href="/" className="mb-9 flex items-center gap-3 px-2">
@@ -119,6 +122,15 @@ export default function Sidebar() {
           </span>
         </span>
       </div>
+
+      <form action="/api/deconnexion" method="post" className="mt-4 px-2">
+        <button
+          type="submit"
+          className="w-full rounded-lg border border-[#34483f] px-3 py-2 text-xs font-medium text-[#bdc9c2] transition hover:bg-[#22382f] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          Se déconnecter
+        </button>
+      </form>
     </aside>
   );
 }
