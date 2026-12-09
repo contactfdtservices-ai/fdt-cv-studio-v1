@@ -17,6 +17,7 @@ const THEMES: Record<Domaine, Theme> = {
   commerce: { accent: "BE185D", sombre: "500724", titre: "Commerce &amp; Vente", comp: "Compétences commerciales", compl: "Outils &amp; logiciels", police: CALIBRI },
   sante: { accent: "0E7490", sombre: "164E63", titre: "Santé", comp: "Compétences de soins", compl: "Certifications &amp; diplômes", police: CALIBRI },
   hotellerie: { accent: "7E22CE", sombre: "3B0764", titre: "Hôtellerie &amp; Restauration", comp: "Compétences de service", compl: "Outils &amp; normes", police: CALIBRI },
+  numerique: { accent: "1D4ED8", sombre: "172554", titre: "Numérique &amp; IT", comp: "Compétences techniques", compl: "Outils &amp; certifications", police: CALIBRI },
 };
 export const ACCENT = Object.fromEntries(DOMAINES.map((d) => [d, THEMES[d].accent])) as Record<Domaine, string>;
 
@@ -30,6 +31,7 @@ const ICONES: Record<Domaine, string> = {
   commerce: '<path d="M9 16h30l2 27H7z"/><path d="M17 16v-3a7 7 0 0 1 14 0v3"/><path d="M18 26a6 6 0 0 0 12 0"/>',
   sante: '<path d="M18 5h12v13h13v12H30v13H18V30H5V18h13z"/>',
   hotellerie: '<path d="M7 33a17 17 0 0 1 34 0z"/><path d="M3 33h42"/><path d="M24 16v-3"/><path d="M21 13h6"/><path d="M7 40h34"/>',
+  numerique: '<rect x="9" y="10" width="30" height="21" rx="2"/><path d="M4 37h40l-3 4H7z"/><path d="M20 17l-4 4 4 4"/><path d="M28 17l4 4-4 4"/>',
 };
 
 const svgIcone = (d: Domaine, couleur: string, opacite = 1) =>

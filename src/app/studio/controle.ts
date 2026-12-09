@@ -24,7 +24,7 @@ export function controlerCv(cv: CvControle, domaine: string, formule: string): P
     { ok: cv.profil.length >= 150 && cv.profil.length <= 600, texte: "Profil de 3 à 4 lignes (domaine, années d'expérience, objectif)" },
     { ok: cv.mobilite.trim() !== "", texte: "Mobilité indiquée (ex. Conakry, Boké, Kankan)" },
     { ok: cv.experiences.length > 0 && cv.experiences.every((e) => e.debut), texte: "Expériences datées (mois et année)" },
-    { ok: missions.length > 0 && missions.every((n) => n >= 3), texte: "3 missions ou plus par expérience" },
+    { ok: missions.length > 0 && missions[0] >= 3 && missions.every((n) => n >= 2), texte: "3 missions ou plus pour le poste le plus récent, 2 pour les autres" },
     { ok: cv.experiences.some((e) => /\d/.test(e.description)), texte: "Résultats chiffrés dans les missions" },
     { ok: cv.competences.length >= 4, texte: "Au moins 4 compétences" },
     { ok: cv.langues.some((l) => /fran/i.test(l.langue)) && cv.langues.some((l) => NATIONALES.test(l.langue)), texte: "Français et au moins une langue nationale" },
