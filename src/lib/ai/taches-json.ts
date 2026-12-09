@@ -6,6 +6,44 @@ export type TacheJson = { system: string; prompt: string; maxTokens: number };
 
 const JSON_SEUL = "Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni balise autour.";
 
+const FORME_CV = `{"poste":"","adresse":"","mobilite":"","profil":"","competences":[""],"complements":[""],"langues":[{"langue":"","niveau":""}],"experiences":[{"titre":"","entreprise":"","dateDebut":"AAAA-MM","dateFin":"AAAA-MM","description":"- ..."}],"formations":[{"diplome":"","etablissement":"","dateDebut":"AAAA-MM","dateFin":"AAAA-MM"}]}`;
+
+const REGLES_CV = `Règles :
+- Recopie uniquement ce qui est écrit dans le CV. Information absente ou illisible : "" ou [].
+- Dates au format AAAA-MM. Si le mois n'est pas écrit, laisse la date vide et ajoute à la fin de la description la ligne "- Dates à confirmer : …" avec les années écrites dans le CV.
+- Poste actuel : dateFin "".
+- description : les missions écrites dans le CV, en puces "- " qui commencent par un verbe. N'ajoute ni chiffre, ni outil, ni résultat.
+- profil : seulement si le CV contient un résumé ou un objectif, sinon "".
+- competences : compétences écrites dans le CV. complements : certifications, permis, logiciels.
+- langues : langues écrites dans le CV avec leur niveau s'il est écrit.`;
+
+/** Version « images » : photos d'un CV papier ou pages d'un PDF scanné. */
+export function tacheExtraireImages(): TacheJson {
+  return {
+    maxTokens: 4000,
+    system: `Tâche : lire les images d'un CV (photo ou scan) et en extraire les informations pour remplir un dossier. ${JSON_SEUL}
+Forme attendue (ajoute aussi "email" et "telephone" s'ils sont écrits) :
+${FORME_CV.replace("{", '{"email":"","telephone":"",')}
+${REGLES_CV}
+- Si un mot est illisible, ne le devine pas : écris [ILLISIBLE].
+- Ne recopie pas le nom du candidat.`,
+    prompt: "Voici les pages du CV.",
+  };
+}
+
+/** Transcription d'une offre d'emploi publiée en image (affiche, capture WhatsApp ou Facebook). */
+export function tacheLireAnnonce(): TacheJson {
+  return {
+    maxTokens: 2500,
+    system: `Tâche : recopier fidèlement le texte d'une offre d'emploi visible sur une ou plusieurs images. ${JSON_SEUL}
+Forme attendue : {"texte":""}
+- Recopie le texte tel qu'il est écrit, avec des retours à la ligne, sans résumer ni ajouter.
+- Ignore les logos, numéros de téléphone et adresses e-mail.
+- Si un mot est illisible, écris [ILLISIBLE].`,
+    prompt: "Voici l'annonce.",
+  };
+}
+
 export function tacheExtraire(texteMasque: string): TacheJson | null {
   const texte = anonymiser(texteMasque).slice(0, 9000);
   if (texte.length < 80) return null;
@@ -13,15 +51,8 @@ export function tacheExtraire(texteMasque: string): TacheJson | null {
     maxTokens: 4000,
     system: `Tâche : extraire les informations d'un CV existant pour remplir un dossier. ${JSON_SEUL}
 Forme attendue :
-{"poste":"","adresse":"","mobilite":"","profil":"","competences":[""],"complements":[""],"langues":[{"langue":"","niveau":""}],"experiences":[{"titre":"","entreprise":"","dateDebut":"AAAA-MM","dateFin":"AAAA-MM","description":"- ..."}],"formations":[{"diplome":"","etablissement":"","dateDebut":"AAAA-MM","dateFin":"AAAA-MM"}]}
-Règles :
-- Recopie uniquement ce qui est écrit dans le CV. Information absente : "" ou [].
-- Dates au format AAAA-MM. Si le mois n'est pas écrit, laisse la date vide et ajoute à la fin de la description la ligne "- Dates à confirmer : …" avec les années écrites dans le CV.
-- Poste actuel : dateFin "".
-- description : les missions écrites dans le CV, en puces "- " qui commencent par un verbe. N'ajoute ni chiffre, ni outil, ni résultat.
-- profil : seulement si le CV contient un résumé ou un objectif, sinon "".
-- competences : compétences écrites dans le CV. complements : certifications, permis, logiciels.
-- langues : langues écrites dans le CV avec leur niveau s'il est écrit.
+${FORME_CV}
+${REGLES_CV}
 - [CANDIDAT] remplace le nom du candidat : ne le recopie nulle part.`,
     prompt: `CV à extraire :\n${texte}`,
   };

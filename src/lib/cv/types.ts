@@ -1,5 +1,5 @@
 export type Domaine = "mines" | "transport" | "admin" | "social" | "btp" | "commerce" | "sante" | "hotellerie" | "numerique";
-export type Formule = "essentiel" | "standard" | "premium";
+export type Formule = "essentiel" | "standard" | "premium" | "ong";
 
 export type CvData = {
   nom_complet: string;
@@ -24,4 +24,4 @@ export type CvData = {
 export type LangueCv = "fr" | "en";
 
 export const DOMAINES: Domaine[] = ["mines", "transport", "admin", "social", "btp", "commerce", "sante", "hotellerie", "numerique"];
-export const FORMULES: Formule[] = ["essentiel", "standard", "premium"];
+export const FORMULES: Formule[] = ["essentiel", "standard", "premium", "ong"];

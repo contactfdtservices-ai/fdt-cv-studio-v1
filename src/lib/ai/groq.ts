@@ -95,3 +95,51 @@ export async function chatIA(
 
   return dernier;
 }
+
+/** Lecture d'images (photos de CV, PDF scannés, annonces) : modèle de vision Groq. */
+export async function visionIA(
+  system: string,
+  consigne: string,
+  images: string[],
+  options: OptionsIA & { json?: boolean } = {},
+): Promise<ResultatIA> {
+  const cle = process.env.GROQ_API_KEY;
+  if (!cle) return { ok: false, status: 500, error: "Clé IA manquante (GROQ_API_KEY)." };
+  if (images.length === 0) return { ok: false, status: 400, error: "Aucune image à lire." };
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cle}` },
+      body: JSON.stringify({
+        model: process.env.GROQ_VISION_MODEL ?? "qwen/qwen3.8-27b",
+        temperature: 0.1,
+        max_tokens: options.maxTokens ?? 3000,
+        ...(options.json ? { response_format: { type: "json_object" } } : {}),
+        messages: [
+          { role: "system", content: `${REGLES_BASE}\n\n${system}` },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: consigne },
+              ...images.slice(0, 3).map((url) => ({ type: "image_url", image_url: { url } })),
+            ],
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(options.delaiMs ?? 60000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text: string = data.choices?.[0]?.message?.content ?? "";
+      return text.trim() ? { ok: true, text: text.trim() } : { ok: false, status: 502, error: "Réponse vide de l'IA." };
+    }
+    if (res.status === 429) return { ok: false, status: 429, error: "Limite IA atteinte, réessayez dans une minute." };
+    if (res.status === 413) return { ok: false, status: 413, error: "Images trop lourdes : envoyez moins de pages ou des photos plus petites." };
+    if (res.status === 404 || res.status === 400) {
+      return { ok: false, status: 502, error: "Modèle de lecture d'images indisponible : vérifiez GROQ_VISION_MODEL." };
+    }
+    return { ok: false, status: 502, error: "Erreur IA" };
+  } catch {
+    return { ok: false, status: 504, error: "L'IA ne répond pas, réessayez." };
+  }
+}

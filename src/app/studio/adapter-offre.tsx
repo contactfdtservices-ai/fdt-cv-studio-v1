@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { compresserImage } from "@/lib/images-client";
 
 type Resultat = { motsCles: string[]; competencesOrdonnees: string[]; conseils: string[] };
 
-/** Compare le CV à une offre collée : mots-clés manquants, ordre des compétences, conseils. */
+/** Compare le CV à une offre collée ou photographiée : mots-clés manquants, ordre des compétences, conseils. */
 export default function AdapterOffre({
   poste,
   profil,
@@ -22,6 +23,25 @@ export default function AdapterOffre({
   const [resultat, setResultat] = useState<Resultat | null>(null);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [lecture, setLecture] = useState(false);
+
+  async function lirePhotos(fichiers: FileList | null) {
+    if (!fichiers?.length) return;
+    setLecture(true);
+    setErreur(null);
+    try {
+      const form = new FormData();
+      for (const f of Array.from(fichiers).slice(0, 3)) form.append("images", await compresserImage(f), f.name);
+      const res = await fetch("/api/lire-image", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Lecture impossible.");
+      setOffre(data.texte);
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Lecture impossible.");
+    } finally {
+      setLecture(false);
+    }
+  }
 
   async function analyser() {
     setChargement(true);
@@ -47,7 +67,11 @@ export default function AdapterOffre({
     <details className="mt-5 rounded-lg border border-[#e7eae6] p-4">
       <summary className="cursor-pointer text-[13px] font-medium text-[#34443b]">Adapter le CV à une offre d’emploi</summary>
       <label htmlFor="offre" className="mb-2 mt-3 block text-xs text-[#78877f]">
-        Collez le texte de l’annonce (au moins quelques lignes).
+        Collez le texte de l’annonce, ou importez-la en photo (affiche, capture WhatsApp ou Facebook, 3 images au maximum).
+      </label>
+      <label className="mb-2 inline-flex h-9 cursor-pointer items-center rounded-lg border border-[#cbd8ce] bg-white px-3 text-xs font-medium text-[#315d47] hover:bg-[#f7faf6]">
+        {lecture ? "Lecture de l’image…" : "Lire une annonce en photo"}
+        <input type="file" accept="image/*" multiple className="sr-only" disabled={lecture} onChange={(e) => { lirePhotos(e.target.files); e.target.value = ""; }} />
       </label>
       <textarea
         id="offre"

@@ -9,6 +9,7 @@ export type CvControle = {
   complements: string[];
   langues: { langue: string; niveau: string }[];
   experiences: { debut: string; description: string }[];
+  references: number;
 };
 
 export type Point = { ok: boolean; texte: string };
@@ -35,8 +36,12 @@ export function controlerCv(cv: CvControle, domaine: string, formule: string): P
   if (["mines", "btp", "transport"].includes(domaine)) {
     points.push({ ok: cv.complements.some((c) => SECURITE.test(c)), texte: "Certifications HSE, sécurité ou permis" });
   }
-  if (formule !== "essentiel") {
+  if (formule === "standard" || formule === "premium") {
     points.push({ ok: cv.photo !== "", texte: "Photo professionnelle (recommandée)" });
+  }
+  if (formule === "ong") {
+    points.push({ ok: cv.references >= 2, texte: "Au moins 2 références (exigées par les ONG et organisations internationales)" });
+    points.push({ ok: cv.langues.every((l) => l.niveau.trim() !== ""), texte: "Niveau précisé pour chaque langue" });
   }
   return points;
 }

@@ -1,6 +1,6 @@
-/** Lit un objet JSON dans une réponse d'IA (retire les balises ```json et le texte autour). */
+/** Lit un objet JSON dans une réponse d'IA (retire la réflexion <think>, les balises ```json et le texte autour). */
 export function lireJson(texte: string): Record<string, unknown> | null {
-  const sans = texte.replace(/```(?:json)?/gi, "");
+  const sans = texte.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```(?:json)?/gi, "");
   const debut = sans.indexOf("{");
   const fin = sans.lastIndexOf("}");
   if (debut < 0 || fin <= debut) return null;
