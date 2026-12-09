@@ -3,29 +3,31 @@ import path from "node:path";
 import { remplir } from "./engine";
 import { CvData, DOMAINES, Domaine, FORMULES, Formule } from "./types";
 
-type Theme = { accent: string; sombre?: string; titre?: string; comp?: string; compl?: string };
+type Theme = { accent: string; sombre: string; titre: string; comp: string; compl: string; police: string };
 
-/** Domaines à gabarit propre : les fichiers existent dans src/gabarits. Les autres dérivent du gabarit « admin » (couleurs et titres). */
-const PROPRES: Domaine[] = ["mines", "transport", "admin", "social"];
+/** Un seul jeu de gabarits (src/gabarits/admin-*.html) ; chaque domaine = couleurs + police + intitulés. */
+const BASE = "admin";
+const CALIBRI = "Calibri,'Segoe UI',Arial,sans-serif";
 const THEMES: Record<Domaine, Theme> = {
-  mines: { accent: "B45309" },
-  transport: { accent: "E8710A" },
-  admin: { accent: "3730A3" },
-  social: { accent: "0F766E" },
-  btp: { accent: "A16207", sombre: "422006", titre: "BTP &amp; Construction", comp: "Compétences techniques", compl: "Habilitations &amp; sécurité" },
-  commerce: { accent: "BE185D", sombre: "500724", titre: "Commerce &amp; Vente", comp: "Compétences commerciales", compl: "Outils &amp; logiciels" },
-  sante: { accent: "0E7490", sombre: "164E63", titre: "Santé", comp: "Compétences de soins", compl: "Certifications &amp; diplômes" },
-  hotellerie: { accent: "7E22CE", sombre: "3B0764", titre: "Hôtellerie &amp; Restauration", comp: "Compétences de service", compl: "Outils &amp; normes" },
+  admin: { accent: "3730A3", sombre: "1E1B4B", titre: "Administration &amp; RH", comp: "Compétences clés", compl: "Logiciels &amp; outils", police: CALIBRI },
+  mines: { accent: "B45309", sombre: "1F2937", titre: "Mines &amp; Industrie", comp: "Compétences techniques", compl: "Certifications &amp; sécurité", police: "'Trebuchet MS',Arial,sans-serif" },
+  transport: { accent: "E8710A", sombre: "1F2A44", titre: "Transport &amp; Chauffeurs", comp: "Permis &amp; Habilitations", compl: "Véhicules &amp; équipements maîtrisés", police: "'Segoe UI',Roboto,Arial,sans-serif" },
+  social: { accent: "0F766E", sombre: "134E4A", titre: "Social &amp; Développement", comp: "Compétences communautaires", compl: "Outils &amp; méthodes", police: "Georgia,'Times New Roman',serif" },
+  btp: { accent: "A16207", sombre: "422006", titre: "BTP &amp; Construction", comp: "Compétences techniques", compl: "Habilitations &amp; sécurité", police: CALIBRI },
+  commerce: { accent: "BE185D", sombre: "500724", titre: "Commerce &amp; Vente", comp: "Compétences commerciales", compl: "Outils &amp; logiciels", police: CALIBRI },
+  sante: { accent: "0E7490", sombre: "164E63", titre: "Santé", comp: "Compétences de soins", compl: "Certifications &amp; diplômes", police: CALIBRI },
+  hotellerie: { accent: "7E22CE", sombre: "3B0764", titre: "Hôtellerie &amp; Restauration", comp: "Compétences de service", compl: "Outils &amp; normes", police: CALIBRI },
 };
 export const ACCENT = Object.fromEntries(DOMAINES.map((d) => [d, THEMES[d].accent])) as Record<Domaine, string>;
 
 function habiller(h: string, t: Theme): string {
   return h
     .replaceAll("3730A3", t.accent)
-    .replaceAll("1E1B4B", t.sombre ?? "1E1B4B")
-    .replaceAll("Administration &amp; RH", t.titre ?? "")
-    .replaceAll("Compétences clés", t.comp ?? "Compétences clés")
-    .replaceAll("Logiciels &amp; outils", t.compl ?? "Logiciels &amp; outils");
+    .replaceAll("1E1B4B", t.sombre)
+    .replaceAll(CALIBRI, t.police)
+    .replaceAll("Administration &amp; RH", t.titre)
+    .replaceAll("Compétences clés", t.comp)
+    .replaceAll("Logiciels &amp; outils", t.compl);
 }
 
 const txt = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -66,9 +68,7 @@ export function estFormule(v: unknown): v is Formule {
 }
 
 export async function htmlCv(domaine: Domaine, formule: Formule, cv: CvData): Promise<string> {
-  const base = PROPRES.includes(domaine) ? domaine : "admin";
-  const fichier = path.join(process.cwd(), "src", "gabarits", `${base}-${formule}.html`);
-  let h = await readFile(fichier, "utf8");
-  if (base !== domaine) h = habiller(h, THEMES[domaine]);
+  const fichier = path.join(process.cwd(), "src", "gabarits", `${BASE}-${formule}.html`);
+  const h = habiller(await readFile(fichier, "utf8"), THEMES[domaine]);
   return remplir(h, cv as unknown as Record<string, unknown>);
 }
