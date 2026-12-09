@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "./logo";
 
 const navigationItems = [
   {
@@ -45,24 +46,15 @@ export default function Sidebar() {
   if (pathname === "/connexion") return null;
 
   return (
-    <aside className="flex w-full shrink-0 flex-col bg-[#172a25] px-5 py-6 text-white md:min-h-screen md:w-[248px] md:px-4">
+    <aside className="flex w-full shrink-0 flex-col bg-[#13241f] px-5 py-6 text-white md:min-h-screen md:w-[248px] md:px-4">
       <Link href="/" className="mb-9 flex items-center gap-3 px-2">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-[#d7e8d9] text-[#203a2e]">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="size-5"
-            aria-hidden="true"
-          >
-            <path d="M5 18.5V5.5h4.5l5 8v-8H19v13h-4.5l-5-8v8H5Z" />
-          </svg>
-        </span>
+        <LogoMark className="size-11 shrink-0" />
         <span>
-          <span className="block text-sm font-semibold tracking-wide">
-            FDT CV Studio
+          <span className="block text-[15px] font-semibold tracking-wide">
+            FDT Services
           </span>
-          <span className="mt-0.5 block text-xs text-[#aab9b2]">
-            Espace de gestion
+          <span className="mt-0.5 block text-[11px] uppercase tracking-[0.14em] text-[#e0b84c]">
+            CV Studio
           </span>
         </span>
       </Link>
@@ -79,10 +71,10 @@ export default function Sidebar() {
               key={item.label}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition ${
+              className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition ${
                 isActive
-                  ? "bg-[#2b4339] font-medium text-white"
-                  : "text-[#bdc9c2] hover:bg-[#22382f] hover:text-white"
+                  ? "bg-[#24392f] font-medium text-white before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-[#e0b84c]"
+                  : "text-[#bdc9c2] hover:bg-[#1d3229] hover:text-white"
               }`}
             >
               <span className="size-[18px] [&_svg]:size-full [&_svg]:stroke-current [&_svg]:stroke-[1.7]">
@@ -94,39 +86,27 @@ export default function Sidebar() {
         })}
       </nav>
 
-      <div className="mt-auto hidden rounded-xl border border-[#34483f] bg-[#20372e] p-4 md:block">
-        <div className="mb-2 flex size-8 items-center justify-center rounded-lg bg-[#d7e8d9] text-[#315642]">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="size-4"
-            aria-hidden="true"
-          >
-            <path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18" />
-          </svg>
-        </div>
+      <div className="mt-auto hidden rounded-xl border border-[#2f463b] bg-[#1b3027] p-4 md:block">
         <p className="text-xs font-medium text-white">Un CV à créer ?</p>
         <p className="mt-1 text-[11px] leading-5 text-[#b3c1b9]">
           Ouvrez un nouveau dossier pour commencer.
         </p>
+        <Link
+          href="/dossiers/nouveau"
+          className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#e0b84c] text-xs font-semibold text-[#13241f] transition hover:bg-[#ebc965] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          + Nouveau dossier
+        </Link>
       </div>
 
-      <div className="mt-5 flex items-center gap-3 border-t border-[#34483f] px-2 pt-5">
-        <span className="flex size-9 items-center justify-center rounded-full bg-[#d7e8d9] text-xs font-semibold text-[#315642]">
-          FD
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-xs font-medium">FDT Services</span>
-          <span className="mt-0.5 block text-[11px] text-[#aab9b2]">
-            Espace interne
-          </span>
-        </span>
-      </div>
+      <p className="mt-5 px-2 text-center text-[10px] uppercase tracking-[0.18em] text-[#7f958b] md:text-left">
+        Foi · Détermination · Travail
+      </p>
 
       <form action="/api/deconnexion" method="post" className="mt-4 px-2">
         <button
           type="submit"
-          className="w-full rounded-lg border border-[#34483f] px-3 py-2 text-xs font-medium text-[#bdc9c2] transition hover:bg-[#22382f] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="w-full rounded-lg border border-[#2f463b] px-3 py-2 text-xs font-medium text-[#bdc9c2] transition hover:bg-[#1d3229] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           Se déconnecter
         </button>

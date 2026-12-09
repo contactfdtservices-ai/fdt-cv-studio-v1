@@ -56,9 +56,10 @@ export default async function ClientsPage() {
               </p>
             ) : (
               clients.map((client, index) => (
-                <article
+                <Link
                   key={`${client.email}-${index}`}
-                  className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+                  href={`/studio?client=${encodeURIComponent(client.email)}`}
+                  className="flex flex-col gap-3 px-5 py-4 transition hover:bg-[#f9fbf8] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#315d47] sm:flex-row sm:items-center sm:justify-between sm:px-6"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
@@ -77,12 +78,17 @@ export default async function ClientsPage() {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`self-start whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium sm:self-auto ${getStatusStyle(client.statut)}`}
-                  >
-                    {client.statut}
-                  </span>
-                </article>
+                  <div className="flex items-center gap-3 self-start sm:self-auto">
+                    <span
+                      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-medium ${getStatusStyle(client.statut)}`}
+                    >
+                      {client.statut}
+                    </span>
+                    <span className="whitespace-nowrap text-xs font-medium text-[#47785b]">
+                      Créer le CV <span aria-hidden="true">→</span>
+                    </span>
+                  </div>
+                </Link>
               ))
             )}
           </div>
