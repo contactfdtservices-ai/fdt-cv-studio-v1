@@ -3,12 +3,30 @@ import path from "node:path";
 import { remplir } from "./engine";
 import { CvData, DOMAINES, Domaine, FORMULES, Formule } from "./types";
 
-export const ACCENT: Record<Domaine, string> = {
-  mines: "B45309",
-  transport: "E8710A",
-  admin: "3730A3",
-  social: "0F766E",
+type Theme = { accent: string; sombre?: string; titre?: string; comp?: string; compl?: string };
+
+/** Domaines à gabarit propre : les fichiers existent dans src/gabarits. Les autres dérivent du gabarit « admin » (couleurs et titres). */
+const PROPRES: Domaine[] = ["mines", "transport", "admin", "social"];
+const THEMES: Record<Domaine, Theme> = {
+  mines: { accent: "B45309" },
+  transport: { accent: "E8710A" },
+  admin: { accent: "3730A3" },
+  social: { accent: "0F766E" },
+  btp: { accent: "A16207", sombre: "422006", titre: "BTP &amp; Construction", comp: "Compétences techniques", compl: "Habilitations &amp; sécurité" },
+  commerce: { accent: "BE185D", sombre: "500724", titre: "Commerce &amp; Vente", comp: "Compétences commerciales", compl: "Outils &amp; logiciels" },
+  sante: { accent: "0E7490", sombre: "164E63", titre: "Santé", comp: "Compétences de soins", compl: "Certifications &amp; diplômes" },
+  hotellerie: { accent: "7E22CE", sombre: "3B0764", titre: "Hôtellerie &amp; Restauration", comp: "Compétences de service", compl: "Outils &amp; normes" },
 };
+export const ACCENT = Object.fromEntries(DOMAINES.map((d) => [d, THEMES[d].accent])) as Record<Domaine, string>;
+
+function habiller(h: string, t: Theme): string {
+  return h
+    .replaceAll("3730A3", t.accent)
+    .replaceAll("1E1B4B", t.sombre ?? "1E1B4B")
+    .replaceAll("Administration &amp; RH", t.titre ?? "")
+    .replaceAll("Compétences clés", t.comp ?? "Compétences clés")
+    .replaceAll("Logiciels &amp; outils", t.compl ?? "Logiciels &amp; outils");
+}
 
 const txt = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const liste = <T>(v: unknown, max: number, f: (x: Record<string, unknown>) => T | null): T[] =>
@@ -48,6 +66,9 @@ export function estFormule(v: unknown): v is Formule {
 }
 
 export async function htmlCv(domaine: Domaine, formule: Formule, cv: CvData): Promise<string> {
-  const fichier = path.join(process.cwd(), "src", "gabarits", `${domaine}-${formule}.html`);
-  return remplir(await readFile(fichier, "utf8"), cv as unknown as Record<string, unknown>);
+  const base = PROPRES.includes(domaine) ? domaine : "admin";
+  const fichier = path.join(process.cwd(), "src", "gabarits", `${base}-${formule}.html`);
+  let h = await readFile(fichier, "utf8");
+  if (base !== domaine) h = habiller(h, THEMES[domaine]);
+  return remplir(h, cv as unknown as Record<string, unknown>);
 }

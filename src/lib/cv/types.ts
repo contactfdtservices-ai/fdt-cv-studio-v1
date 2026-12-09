@@ -1,4 +1,4 @@
-export type Domaine = "mines" | "transport" | "admin" | "social";
+export type Domaine = "mines" | "transport" | "admin" | "social" | "btp" | "commerce" | "sante" | "hotellerie";
 export type Formule = "essentiel" | "standard" | "premium";
 
 export type CvData = {
@@ -19,5 +19,5 @@ export type CvData = {
   complements?: string[];
 };
 
-export const DOMAINES: Domaine[] = ["mines", "transport", "admin", "social"];
+export const DOMAINES: Domaine[] = ["mines", "transport", "admin", "social", "btp", "commerce", "sante", "hotellerie"];
 export const FORMULES: Formule[] = ["essentiel", "standard", "premium"];
