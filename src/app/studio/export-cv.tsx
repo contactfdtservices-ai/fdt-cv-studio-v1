@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dossier } from "@/lib/dossiers";
 import { supabase } from "@/lib/supabase";
+import AdapterOffre from "./adapter-offre";
 import { controlerCv } from "./controle";
+import Dictee from "./dictee";
 
 const DOMAINES = [
   ["mines", "Mines & Industrie"],
@@ -33,6 +35,7 @@ type Extra = {
   competences: string;
   complements: string;
   langues: string;
+  references: string;
   photo: string;
 };
 
@@ -49,6 +52,7 @@ function depuisDossier(d: Dossier): Extra {
     competences: (d.competences ?? []).join("\n"),
     complements: (d.complements ?? []).join("\n"),
     langues: (d.langues ?? []).map((l) => (l.niveau ? `${l.langue} — ${l.niveau}` : l.langue)).join("\n"),
+    references: (d.referents ?? []).map((r) => [r.nom, r.fonction, r.contact].filter(Boolean).join(" — ")).join("\n"),
     photo: "",
   };
 }
@@ -57,6 +61,14 @@ function languesDe(x: Extra) {
   return lignes(x.langues).map((l) => {
     const [langue, ...reste] = l.split(/\s+(?:—|–|-|:)\s+|\s*:\s*/);
     return { langue, niveau: reste.join(" - ") };
+  });
+}
+
+/** « Nom — Fonction, entreprise — Téléphone » : une personne par ligne, 3 au maximum. */
+function referencesDe(x: Extra) {
+  return lignes(x.references).slice(0, 3).map((l) => {
+    const [nom, fonction = "", contact = ""] = l.split(/\s+(?:—|–|-)\s+/);
+    return { nom, fonction, contact };
   });
 }
 
@@ -72,6 +84,7 @@ function versCv(d: Dossier, x: Extra) {
     competences: lignes(x.competences),
     complements: lignes(x.complements),
     langues: languesDe(x),
+    references: referencesDe(x),
     experiences: d.experiences.map((e) => ({
       poste: e.titre,
       entreprise: e.entreprise,
@@ -97,6 +110,8 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
   const [info, setInfo] = useState<string | null>(null);
   const [apercu, setApercu] = useState<string>("");
   const [echelle, setEchelle] = useState(0.5);
+  const [langue, setLangue] = useState<"fr" | "en">("fr");
+  const [traduction, setTraduction] = useState<{ cle: string; cv: Record<string, unknown> } | null>(null);
   const zone = useRef<HTMLDivElement>(null);
   const cle = dossier ? `fdt-extra-${dossier.id ?? `${dossier.email}-${index}`}` : "";
 
@@ -152,11 +167,12 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
         competences: lignes(extra.competences),
         complements: lignes(extra.complements),
         langues: languesDe(extra),
+        referents: referencesDe(extra),
       })
       .eq("id", dossier.id);
     setEnCours(null);
     if (error) {
-      setErreur(`Enregistrement impossible : ${error.message}. La migration 20261209000000_cv_complet.sql a-t-elle été exécutée ?`);
+      setErreur(`Enregistrement impossible : ${error.message}. Les migrations du 2026-12-09 ont-elles été exécutées ?`);
       return;
     }
     // Seule la photo reste sur l'appareil.
@@ -191,32 +207,82 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
     return () => obs.disconnect();
   }, [apercu]);
 
+  /** Version anglaise : traduite une seule fois tant que le contenu ne change pas. */
+  async function contenu(): Promise<Record<string, unknown>> {
+    const { photo, ...base } = versCv(dossier, extra);
+    if (langue === "fr") return { ...base, photo };
+    const empreinte = JSON.stringify(base);
+    if (traduction?.cle === empreinte) return { ...traduction.cv, photo };
+    const res = await fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tache: "traduire", cv: base }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error ?? "Traduction impossible.");
+    setTraduction({ cle: empreinte, cv: data.data });
+    return { ...data.data, photo };
+  }
+
+  async function obtenir(format: "pdf" | "docx" | "html"): Promise<Response> {
+    const res = await fetch("/api/cv", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ domaine: extra.domaine, formule: extra.formule, format, langue, cv: await contenu() }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error ?? "Export impossible.");
+    }
+    return res;
+  }
+
+  const nomFichier = (format: string) =>
+    `CV-${langue === "en" ? "EN-" : ""}${dossier.prenom}-${dossier.nom}`.trim().replace(/\s+/g, "-").replace(/-+/g, "-") + `.${format}`;
+
+  function telecharger(blob: Blob, nom: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nom;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function agir(format: "pdf" | "docx" | "html") {
     if (!dossier) return;
     setEnCours(format);
     setErreur(null);
     try {
-      const res = await fetch("/api/cv", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ domaine: extra.domaine, formule: extra.formule, format, cv: versCv(dossier, extra) }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? "Export impossible.");
-      }
-      if (format === "html") {
-        setApercu(await res.text());
-      } else {
-        const url = URL.createObjectURL(await res.blob());
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `CV-${dossier.prenom}-${dossier.nom}`.trim().replace(/\s+/g, "-").replace(/-+/g, "-") + `.${format}`;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      const res = await obtenir(format);
+      if (format === "html") setApercu(await res.text());
+      else telecharger(await res.blob(), nomFichier(format));
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Export impossible.");
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  /** Partage du PDF : feuille de partage du téléphone (WhatsApp…), sinon téléchargement + WhatsApp Web. */
+  async function partager() {
+    if (!dossier) return;
+    setEnCours("partage");
+    setErreur(null);
+    try {
+      const nom = nomFichier("pdf");
+      const fichier = new File([await (await obtenir("pdf")).blob()], nom, { type: "application/pdf" });
+      const message = `Bonjour, voici le CV de ${dossier.prenom} ${dossier.nom} (${dossier.poste}). FDT Services`;
+      if (navigator.canShare?.({ files: [fichier] })) {
+        await navigator.share({ files: [fichier], title: nom, text: message });
+      } else {
+        telecharger(fichier, nom);
+        window.open(`https://wa.me/?text=${encodeURIComponent(`${message}\n(PDF joint)`)}`, "_blank", "noopener");
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) {
+        setErreur(e instanceof Error ? e.message : "Partage impossible.");
+      }
     } finally {
       setEnCours(null);
     }
@@ -266,7 +332,7 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
           <p className="mt-4 text-sm text-[#78877f]">Aucun dossier client disponible.</p>
         ) : (
           <>
-            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label htmlFor="ex-client" className={etiquette}>Client</label>
                 <select id="ex-client" value={index} onChange={(e) => setIndex(Number(e.target.value))} className={champ}>
@@ -285,6 +351,13 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                 <label htmlFor="ex-formule" className={etiquette}>Formule</label>
                 <select id="ex-formule" value={extra.formule} onChange={(e) => changer("formule", e.target.value)} className={champ}>
                   {FORMULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="ex-langue" className={etiquette}>Langue du CV</label>
+                <select id="ex-langue" value={langue} onChange={(e) => { setLangue(e.target.value as "fr" | "en"); setApercu(""); }} className={champ}>
+                  <option value="fr">Français</option>
+                  <option value="en">Anglais (traduit par l’IA)</option>
                 </select>
               </div>
             </div>
@@ -313,7 +386,7 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
 
             <details className="mt-5 rounded-lg border border-[#e7eae6] p-4" open>
               <summary className="cursor-pointer text-[13px] font-medium text-[#34443b]">
-                Compléter le CV (téléphone, profil, compétences, langues, photo)
+                Compléter le CV (téléphone, profil, compétences, langues, références, photo)
               </summary>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -329,11 +402,17 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                   <input id="ex-mob" value={extra.mobilite} onChange={(e) => changer("mobilite", e.target.value)} autoComplete="off" className={champ} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="ex-profil" className={etiquette}>Profil (3 à 4 lignes : domaine, années d’expérience, objectif)</label>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="ex-profil" className="text-[13px] font-medium text-[#34443b]">Profil (3 à 4 lignes : domaine, années d’expérience, objectif)</label>
+                    <Dictee onTexte={(t) => changer("profil", `${extra.profil}${extra.profil ? " " : ""}${t}`)} />
+                  </div>
                   <textarea id="ex-profil" rows={3} maxLength={1500} value={extra.profil} onChange={(e) => changer("profil", e.target.value)} className={zoneTexte} />
                 </div>
                 <div>
-                  <label htmlFor="ex-comp" className={etiquette}>Compétences (une par ligne)</label>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="ex-comp" className="text-[13px] font-medium text-[#34443b]">Compétences (une par ligne)</label>
+                    <Dictee onTexte={(t) => changer("competences", `${extra.competences}${extra.competences ? "\n" : ""}${t}`)} />
+                  </div>
                   <textarea id="ex-comp" rows={4} value={extra.competences} onChange={(e) => changer("competences", e.target.value)} className={zoneTexte} />
                 </div>
                 <div>
@@ -354,21 +433,37 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                   )}
                 </div>
               </div>
+              <div className="mt-4">
+                <label htmlFor="ex-refs" className={etiquette}>Références (2 à 3, avec leur accord) — une par ligne : Nom — Fonction, entreprise — Téléphone</label>
+                <textarea id="ex-refs" rows={3} value={extra.references} onChange={(e) => changer("references", e.target.value)} className={zoneTexte} />
+              </div>
               <button type="button" onClick={enregistrer} disabled={enCours !== null} className={`${boutonClair} mt-4`}>
                 {enCours === "save" ? "Enregistrement…" : "Enregistrer dans le dossier"}
               </button>
               {info && <p role="status" className="mt-2 text-xs text-[#315d47]">{info}</p>}
             </details>
 
+            <AdapterOffre
+              poste={dossier?.poste ?? ""}
+              profil={extra.profil}
+              competences={lignes(extra.competences)}
+              experiences={(cv?.experiences ?? []).map((e) => ({ poste: e.poste, description: e.description ?? "" }))}
+              onOrdonner={(liste) => changer("competences", liste.join("\n"))}
+            />
+
             <div className="mt-5 flex flex-wrap gap-3">
               <button type="button" onClick={() => agir("html")} disabled={enCours !== null} className={boutonClair}>
-                {enCours === "html" ? "Aperçu…" : "Voir l’aperçu"}
+                {enCours === "html" ? (langue === "en" ? "Traduction…" : "Aperçu…") : "Voir l’aperçu"}
               </button>
               <button type="button" onClick={() => agir("pdf")} disabled={enCours !== null} className={bouton}>
                 {enCours === "pdf" ? "PDF…" : "PDF"}
               </button>
               <button type="button" onClick={() => agir("docx")} disabled={enCours !== null} className={bouton}>
                 {enCours === "docx" ? "Word…" : "Word"}
+              </button>
+              <button type="button" onClick={partager} disabled={enCours !== null} className={`${boutonClair} gap-2`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+                {enCours === "partage" ? "Préparation…" : "Partager (WhatsApp…)"}
               </button>
             </div>
             {erreur && <p role="alert" className="mt-3 text-sm text-red-700">{erreur}</p>}

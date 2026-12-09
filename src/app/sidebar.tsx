@@ -37,6 +37,16 @@ const navigationItems = [
       </svg>
     ),
   },
+  {
+    label: "Importer un CV",
+    href: "/dossiers/importer",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 4v11m0 0-4-4m4 4 4-4" />
+        <path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" />
+      </svg>
+    ),
+  },
 ];
 
 export default function Sidebar() {
@@ -89,13 +99,19 @@ export default function Sidebar() {
       <div className="mt-auto hidden rounded-xl border border-[#2f463b] bg-[#1b3027] p-4 md:block">
         <p className="text-xs font-medium text-white">Un CV à créer ?</p>
         <p className="mt-1 text-[11px] leading-5 text-[#b3c1b9]">
-          Ouvrez un nouveau dossier pour commencer.
+          Ouvrez un nouveau dossier ou importez l’ancien CV du client.
         </p>
         <Link
           href="/dossiers/nouveau"
           className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#e0b84c] text-xs font-semibold text-[#13241f] transition hover:bg-[#ebc965] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           + Nouveau dossier
+        </Link>
+        <Link
+          href="/dossiers/importer"
+          className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-lg border border-[#e0b84c]/60 text-xs font-medium text-[#e0b84c] transition hover:bg-[#24392f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          Importer un ancien CV
         </Link>
       </div>
 
