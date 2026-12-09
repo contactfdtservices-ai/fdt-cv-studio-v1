@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import type { Experience, Formation, Langue } from "@/lib/dossiers";
+import { compresserImage } from "@/lib/images-client";
 
 type Propose = {
   prenom: string;
@@ -19,6 +20,7 @@ type Propose = {
   langues: Langue[];
   experiences: Experience[];
   formations: Formation[];
+  source?: "texte" | "image";
 };
 
 const champ =
@@ -41,7 +43,18 @@ export default function ImporterCvPage() {
     setErreur(null);
     setEtat("analyse");
     try {
-      const res = await fetch("/api/import-cv", { method: "POST", body: new FormData(event.currentTarget) });
+      const saisie = new FormData(event.currentTarget);
+      const fichiers = saisie.getAll("fichiers").filter((f): f is File => f instanceof File && f.size > 0);
+      const envoi = new FormData();
+      envoi.append("prenom", String(saisie.get("prenom") ?? ""));
+      envoi.append("nom", String(saisie.get("nom") ?? ""));
+      const pdf = fichiers.find((f) => f.type === "application/pdf");
+      if (pdf) envoi.append("cv", pdf);
+      else {
+        if (fichiers.length > 3) throw new Error("3 photos au maximum.");
+        for (const f of fichiers) envoi.append("images", await compresserImage(f), f.name);
+      }
+      const res = await fetch("/api/import-cv", { method: "POST", body: envoi });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Analyse impossible.");
       setP(data as Propose);
@@ -95,7 +108,7 @@ export default function ImporterCvPage() {
         </p>
         <h1 className="text-[26px] font-semibold tracking-tight text-[#23352d] sm:text-[30px]">Importer un ancien CV</h1>
         <p className="mt-1.5 text-sm text-[#78877f]">
-          L’IA lit le PDF et pré-remplit le dossier. Vous relisez tout avant de l’enregistrer.
+          L’IA lit le PDF ou les photos du CV papier et pré-remplit le dossier. Vous relisez tout avant de l’enregistrer.
         </p>
 
         {etat === "fini" ? (
@@ -119,10 +132,11 @@ export default function ImporterCvPage() {
               <input id="nom" name="nom" required autoComplete="off" className={champ} />
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="cv" className={etiquette}>CV au format PDF (5 Mo maximum) *</label>
-              <input id="cv" name="cv" type="file" accept="application/pdf" required className="block w-full text-sm" />
+              <label htmlFor="fichiers" className={etiquette}>CV en PDF (5 Mo max) ou 1 à 3 photos des pages *</label>
+              <input id="fichiers" name="fichiers" type="file" accept="application/pdf,image/*" multiple required className="block w-full text-sm" />
               <p className="mt-2 text-xs text-[#89958e]">
-                Le nom, l’e-mail et le téléphone sont retirés avant l’envoi à l’IA. Un CV scanné (photo) ne peut pas être lu.
+                PDF avec texte : le nom, l’e-mail et le téléphone sont retirés avant l’envoi à l’IA. Photo ou PDF scanné : l’IA lit l’image entière, nom et contacts compris.
+                Photographiez à plat, bien éclairé, une page par photo.
               </p>
             </div>
             <label className="flex items-start gap-2 text-xs text-[#526158] sm:col-span-2">
@@ -132,7 +146,7 @@ export default function ImporterCvPage() {
             {erreur && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{erreur}</p>}
             <div className="sm:col-span-2">
               <button type="submit" disabled={etat === "analyse"} className={bouton}>
-                {etat === "analyse" ? "Analyse en cours (jusqu’à 1 minute)…" : "Analyser le CV"}
+                {etat === "analyse" ? "Lecture du CV en cours (jusqu’à 1 minute 30)…" : "Analyser le CV"}
               </button>
             </div>
           </form>
@@ -140,6 +154,7 @@ export default function ImporterCvPage() {
           <div className="mt-8 space-y-5 rounded-xl border border-[#e7eae6] bg-white p-5 sm:p-8">
             <p className="rounded-lg bg-[#fff8e8] px-4 py-3 text-xs text-[#8a6d1f]">
               Vérifiez chaque champ avec le client : l’IA peut se tromper ou oublier une information.
+              {p.source === "image" && " Lu depuis une image : contrôlez surtout les dates, les chiffres et les mots marqués [ILLISIBLE]."}
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label htmlFor="r-email" className={etiquette}>E-mail *</label><input id="r-email" value={p.email} onChange={(e) => maj("email", e.target.value)} className={champ} /></div>
