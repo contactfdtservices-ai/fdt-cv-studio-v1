@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { remplir } from "./engine";
-import { CvData, DOMAINES, Domaine, FORMULES, Formule } from "./types";
+import { CvData, DOMAINES, Domaine, FORMULES, Formule, LangueCv } from "./types";
 
 type Theme = { accent: string; sombre: string; titre: string; comp: string; compl: string; police: string };
 
-/** Un seul jeu de gabarits (src/gabarits/admin-*.html) ; chaque domaine = couleurs + police + intitulés + emblème. */
+/** Un seul jeu de gabarits (src/gabarits/admin-*.html) ; chaque domaine = couleurs + police + intitulés. */
 const BASE = "admin";
 const CALIBRI = "Calibri,'Segoe UI',Arial,sans-serif";
 const THEMES: Record<Domaine, Theme> = {
@@ -19,6 +19,27 @@ const THEMES: Record<Domaine, Theme> = {
   hotellerie: { accent: "7E22CE", sombre: "3B0764", titre: "Hôtellerie &amp; Restauration", comp: "Compétences de service", compl: "Outils &amp; normes", police: CALIBRI },
   numerique: { accent: "1D4ED8", sombre: "172554", titre: "Numérique &amp; IT", comp: "Compétences techniques", compl: "Outils &amp; certifications", police: CALIBRI },
 };
+/** Titres des deux listes en anglais, par domaine. */
+const TITRES_EN: Record<Domaine, [string, string]> = {
+  admin: ["Key skills", "Software &amp; tools"],
+  mines: ["Technical skills", "Certifications &amp; safety"],
+  transport: ["Licences &amp; qualifications", "Vehicles &amp; equipment"],
+  social: ["Community skills", "Tools &amp; methods"],
+  btp: ["Technical skills", "Qualifications &amp; safety"],
+  commerce: ["Sales skills", "Tools &amp; software"],
+  sante: ["Care skills", "Certifications &amp; diplomas"],
+  hotellerie: ["Service skills", "Tools &amp; standards"],
+  numerique: ["Technical skills", "Tools &amp; certifications"],
+};
+const TITRES_COMMUNS_EN: [string, string][] = [
+  ["Expérience professionnelle", "Professional experience"],
+  ["Expérience", "Experience"],
+  ["Formation", "Education"],
+  ["Langues", "Languages"],
+  ["Profil", "Profile"],
+  ["Références", "References"],
+];
+
 export const ACCENT = Object.fromEntries(DOMAINES.map((d) => [d, THEMES[d].accent])) as Record<Domaine, string>;
 
 /** Emblèmes de métier (tracés originaux, 48x48) : reconnaissables au premier coup d'œil. */
@@ -54,9 +75,29 @@ function emblemer(h: string, d: Domaine, t: Theme): string {
     .replace('<div class="hero">', `<div class="hero">${emb}`);
 }
 
-function habiller(h: string, d: Domaine): string {
+/** Rubrique Références, placée en fin de colonne principale selon la mise en page. */
+const REFERENCES =
+  "{{#if references}}<section><h2>Références</h2>{{#each references}}<article><h3>{{nom}}{{#if fonction}} <small>— {{fonction}}</small>{{/if}}</h3>{{#if contact}}<em>{{contact}}</em>{{/if}}</article>{{/each}}</section>{{/if}}";
+
+function ajouterReferences(h: string): string {
+  if (h.includes('class="hero"')) return h.replace("</div></div></body>", `${REFERENCES}</div></div></body>`);
+  if (h.includes('<aside class="side">') && h.includes("</div>\n<aside")) return h.replace("</div>\n<aside", `${REFERENCES}</div>\n<aside`);
+  return h.replace("</div></body>", `${REFERENCES}</div></body>`);
+}
+
+function enAnglais(h: string, d: Domaine): string {
   const t = THEMES[d];
-  return emblemer(
+  let r = h
+    .replace('<html lang="fr">', '<html lang="en">')
+    .replaceAll(`<h2>${t.comp}</h2>`, `<h2>${TITRES_EN[d][0]}</h2>`)
+    .replaceAll(`<h2>${t.compl}</h2>`, `<h2>${TITRES_EN[d][1]}</h2>`);
+  for (const [fr, en] of TITRES_COMMUNS_EN) r = r.replaceAll(`<h2>${fr}</h2>`, `<h2>${en}</h2>`);
+  return r;
+}
+
+function habiller(h: string, d: Domaine, langue: LangueCv = "fr"): string {
+  const t = THEMES[d];
+  const fr = emblemer(
     h
       .replaceAll("3730A3", t.accent)
       .replaceAll("1E1B4B", t.sombre)
@@ -67,12 +108,19 @@ function habiller(h: string, d: Domaine): string {
     d,
     t,
   );
+  const avecRefs = ajouterReferences(fr);
+  return langue === "en" ? enAnglais(avecRefs, d) : avecRefs;
 }
 
 const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 /** 2009-12 -> déc. 2009 (valeurs des champs « mois » du formulaire). */
 const dateFr = (v: string) =>
   v.replace(/(\d{4})-(0[1-9]|1[0-2])/g, (_, a: string, m: string) => `${MOIS[Number(m) - 1]} ${a}`);
+const MONTHS = ["Jan.", "Feb.", "Mar.", "Apr.", "May", "Jun.", "Jul.", "Aug.", "Sep.", "Oct.", "Nov.", "Dec."];
+const dateEn = (v: string) =>
+  v
+    .replace(/(\d{4})-(0[1-9]|1[0-2])/g, (_, a: string, m: string) => `${MONTHS[Number(m) - 1]} ${a}`)
+    .replace(/^En cours$/i, "Present");
 const ligne = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const eclaircir = (hex: string, k = 0.55) =>
   [0, 2, 4].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, "0")).join("");
@@ -86,8 +134,9 @@ const chaines = (v: unknown, max: number) =>
   Array.isArray(v) ? v.map((x) => txt(x, 120)).filter(Boolean).slice(0, max) : [];
 
 /** Valide et borne les données reçues (le front n'est jamais de confiance). */
-export function nettoyer(brut: unknown): CvData {
+export function nettoyer(brut: unknown, langue: LangueCv = "fr"): CvData {
   const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
+  const date = langue === "en" ? dateEn : dateFr;
   return {
     nom_complet: ligne(o.nom_complet, 120),
     titre: ligne(o.titre, 150),
@@ -97,13 +146,14 @@ export function nettoyer(brut: unknown): CvData {
     adresse: txt(o.adresse, 160),
     photo: typeof o.photo === "string" ? o.photo.slice(0, 2_000_000) : "",
     experiences: liste(o.experiences, 12, (x) => ({
-      poste: txt(x.poste, 150), entreprise: txt(x.entreprise, 150), debut: dateFr(txt(x.debut, 30)),
-      fin: dateFr(txt(x.fin, 30)), description: txt(x.description, 1500),
+      poste: txt(x.poste, 150), entreprise: txt(x.entreprise, 150), debut: date(txt(x.debut, 30)),
+      fin: date(txt(x.fin, 30)), description: txt(x.description, 1500),
     })),
-    formations: liste(o.formations, 10, (x) => ({ diplome: txt(x.diplome, 150), ecole: txt(x.ecole, 150), annee: dateFr(txt(x.annee, 40)) })),
+    formations: liste(o.formations, 10, (x) => ({ diplome: txt(x.diplome, 150), ecole: txt(x.ecole, 150), annee: date(txt(x.annee, 40)) })),
     langues: liste(o.langues, 8, (x) => ({ langue: txt(x.langue, 40), niveau: txt(x.niveau, 40) })),
     competences: chaines(o.competences, 12),
     complements: chaines(o.complements, 10),
+    references: liste(o.references, 3, (x) => ({ nom: ligne(x.nom, 120), fonction: txt(x.fonction, 150), contact: txt(x.contact, 80) })).filter((r) => r.nom),
   };
 }
 
@@ -114,8 +164,8 @@ export function estFormule(v: unknown): v is Formule {
   return typeof v === "string" && (FORMULES as string[]).includes(v);
 }
 
-export async function htmlCv(domaine: Domaine, formule: Formule, cv: CvData): Promise<string> {
+export async function htmlCv(domaine: Domaine, formule: Formule, cv: CvData, langue: LangueCv = "fr"): Promise<string> {
   const fichier = path.join(process.cwd(), "src", "gabarits", `${BASE}-${formule}.html`);
-  const h = habiller(await readFile(fichier, "utf8"), domaine);
+  const h = habiller(await readFile(fichier, "utf8"), domaine, langue);
   return remplir(h, cv as unknown as Record<string, unknown>);
 }
