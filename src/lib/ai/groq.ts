@@ -38,9 +38,12 @@ export type ResultatIA =
   | { ok: true; text: string }
   | { ok: false; status: number; error: string };
 
+export type OptionsIA = { maxTokens?: number; delaiMs?: number };
+
 export async function chatIA(
   system: string,
   prompt: string,
+  options: OptionsIA = {},
 ): Promise<ResultatIA> {
   const liste = fournisseurs();
   if (liste.length === 0) {
@@ -60,13 +63,13 @@ export async function chatIA(
         body: JSON.stringify({
           model: f.modele,
           temperature: 0.2,
-          max_tokens: 2000,
+          max_tokens: options.maxTokens ?? 2000,
           messages: [
             { role: "system", content: `${REGLES_BASE}\n\n${system}` },
             { role: "user", content: prompt },
           ],
         }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(options.delaiMs ?? 30000),
       });
 
       if (res.ok) {

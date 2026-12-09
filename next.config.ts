@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  serverExternalPackages: ["playwright"],
+  serverExternalPackages: ["playwright", "pdfjs-dist"],
   turbopack: {
     rules: {
       "*.css": {
