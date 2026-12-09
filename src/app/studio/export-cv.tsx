@@ -21,6 +21,8 @@ const FORMULES = [
 
 /** Rubriques absentes du dossier Supabase : saisies ici, mémorisées sur cet appareil. */
 type Extra = {
+  domaine: string;
+  formule: string;
   telephone: string;
   adresse: string;
   profil: string;
@@ -29,7 +31,17 @@ type Extra = {
   langues: string;
   photo: string;
 };
-const EXTRA_VIDE: Extra = { telephone: "", adresse: "", profil: "", competences: "", complements: "", langues: "", photo: "" };
+const EXTRA_VIDE: Extra = {
+  domaine: "admin",
+  formule: "standard",
+  telephone: "",
+  adresse: "",
+  profil: "",
+  competences: "",
+  complements: "",
+  langues: "",
+  photo: "",
+};
 
 const lignes = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
@@ -66,8 +78,6 @@ function versCv(d: Dossier, x: Extra) {
 
 export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
   const [index, setIndex] = useState(0);
-  const [domaine, setDomaine] = useState<string>("admin");
-  const [formule, setFormule] = useState<string>("standard");
   const [extra, setExtra] = useState<Extra>(EXTRA_VIDE);
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -76,6 +86,14 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
   const zone = useRef<HTMLDivElement>(null);
   const dossier = dossiers[index];
   const cle = dossier ? `fdt-extra-${dossier.email}` : "";
+
+  // Arrivée depuis la liste des clients : /studio?client=email
+  useEffect(() => {
+    const email = new URLSearchParams(window.location.search).get("client");
+    if (!email) return;
+    const i = dossiers.findIndex((d) => d.email === email);
+    if (i >= 0) setIndex(i);
+  }, [dossiers]);
 
   // Recharge les rubriques mémorisées du client choisi.
   useEffect(() => {
@@ -125,7 +143,7 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
     const res = await fetch("/api/cv", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domaine, formule, format, cv: versCv(dossier, extra) }),
+      body: JSON.stringify({ domaine: extra.domaine, formule: extra.formule, format, cv: versCv(dossier, extra) }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -171,7 +189,7 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
     <section aria-labelledby="export-cv-heading" className="min-w-0 px-5 pb-10 sm:px-8 lg:px-12">
       <div className="mx-auto max-w-[1180px] rounded-xl border border-[#e7eae6] bg-white p-5 shadow-[0_2px_8px_rgba(29,48,38,0.03)] sm:p-6">
         <h2 id="export-cv-heading" className="text-[15px] font-semibold text-[#2c3b33]">
-          Exporter le CV (PDF et Word)
+          Créer le CV (PDF et Word)
         </h2>
         <p className="mt-1 text-xs text-[#89958e]">
           PDF avec texte réel (lisible par les logiciels de tri) ou Word modifiable. Les rubriques vides n’apparaissent pas.
@@ -191,13 +209,13 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
               </div>
               <div>
                 <label htmlFor="ex-domaine" className={etiquette}>Domaine</label>
-                <select id="ex-domaine" value={domaine} onChange={(e) => setDomaine(e.target.value)} className={champ}>
+                <select id="ex-domaine" value={extra.domaine} onChange={(e) => changer("domaine", e.target.value)} className={champ}>
                   {DOMAINES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor="ex-formule" className={etiquette}>Formule</label>
-                <select id="ex-formule" value={formule} onChange={(e) => setFormule(e.target.value)} className={champ}>
+                <select id="ex-formule" value={extra.formule} onChange={(e) => changer("formule", e.target.value)} className={champ}>
                   {FORMULES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
