@@ -22,6 +22,7 @@ const FORMULES = [
   ["essentiel", "Essentiel"],
   ["standard", "Standard"],
   ["premium", "Premium"],
+  ["ong", "ONG / international (long)"],
 ] as const;
 
 /** Rubriques du CV en cours d'édition. La photo reste sur l'appareil ; le reste s'enregistre dans le dossier. */
@@ -301,6 +302,7 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
           complements: cv.complements,
           langues: cv.langues,
           experiences: cv.experiences.map((e) => ({ debut: e.debut, description: e.description ?? "" })),
+          references: cv.references.length,
         },
         extra.domaine,
         extra.formule,

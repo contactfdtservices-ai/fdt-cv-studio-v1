@@ -92,6 +92,7 @@ function enAnglais(h: string, d: Domaine): string {
     .replaceAll(`<h2>${t.comp}</h2>`, `<h2>${TITRES_EN[d][0]}</h2>`)
     .replaceAll(`<h2>${t.compl}</h2>`, `<h2>${TITRES_EN[d][1]}</h2>`);
   for (const [fr, en] of TITRES_COMMUNS_EN) r = r.replaceAll(`<h2>${fr}</h2>`, `<h2>${en}</h2>`);
+  r = r.replace("<th>Langue</th><th>Niveau</th>", "<th>Language</th><th>Level</th>");
   return r;
 }
 
