@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Dossier } from "@/lib/dossiers";
+import { supabase } from "@/lib/supabase";
+import { controlerCv } from "./controle";
 
 const DOMAINES = [
   ["mines", "Mines & Industrie"],
@@ -12,6 +14,7 @@ const DOMAINES = [
   ["commerce", "Commerce & Vente"],
   ["sante", "Santé"],
   ["hotellerie", "Hôtellerie & Restauration"],
+  ["numerique", "Numérique & IT"],
 ] as const;
 const FORMULES = [
   ["essentiel", "Essentiel"],
@@ -19,31 +22,43 @@ const FORMULES = [
   ["premium", "Premium"],
 ] as const;
 
-/** Rubriques absentes du dossier Supabase : saisies ici, mémorisées sur cet appareil. */
+/** Rubriques du CV en cours d'édition. La photo reste sur l'appareil ; le reste s'enregistre dans le dossier. */
 type Extra = {
   domaine: string;
   formule: string;
   telephone: string;
   adresse: string;
+  mobilite: string;
   profil: string;
   competences: string;
   complements: string;
   langues: string;
   photo: string;
 };
-const EXTRA_VIDE: Extra = {
-  domaine: "admin",
-  formule: "standard",
-  telephone: "",
-  adresse: "",
-  profil: "",
-  competences: "",
-  complements: "",
-  langues: "",
-  photo: "",
-};
 
 const lignes = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+function depuisDossier(d: Dossier): Extra {
+  return {
+    domaine: d.domaine || "admin",
+    formule: d.formule || "standard",
+    telephone: d.telephone ?? "",
+    adresse: d.adresse ?? "",
+    mobilite: d.mobilite ?? "",
+    profil: d.profil ?? "",
+    competences: (d.competences ?? []).join("\n"),
+    complements: (d.complements ?? []).join("\n"),
+    langues: (d.langues ?? []).map((l) => (l.niveau ? `${l.langue} — ${l.niveau}` : l.langue)).join("\n"),
+    photo: "",
+  };
+}
+
+function languesDe(x: Extra) {
+  return lignes(x.langues).map((l) => {
+    const [langue, ...reste] = l.split(/\s+(?:—|–|-|:)\s+|\s*:\s*/);
+    return { langue, niveau: reste.join(" - ") };
+  });
+}
 
 function versCv(d: Dossier, x: Extra) {
   return {
@@ -51,15 +66,12 @@ function versCv(d: Dossier, x: Extra) {
     titre: d.poste,
     email: d.email,
     telephone: x.telephone,
-    adresse: x.adresse,
+    adresse: [x.adresse, x.mobilite && `Mobilité : ${x.mobilite}`].filter(Boolean).join(" · "),
     profil: x.profil,
     photo: x.photo,
     competences: lignes(x.competences),
     complements: lignes(x.complements),
-    langues: lignes(x.langues).map((l) => {
-      const [langue, ...reste] = l.split(/\s*(?:—|–|-|:)\s*/);
-      return { langue, niveau: reste.join(" - ") };
-    }),
+    langues: languesDe(x),
     experiences: d.experiences.map((e) => ({
       poste: e.titre,
       entreprise: e.entreprise,
@@ -78,14 +90,15 @@ function versCv(d: Dossier, x: Extra) {
 
 export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
   const [index, setIndex] = useState(0);
-  const [extra, setExtra] = useState<Extra>(EXTRA_VIDE);
+  const dossier = dossiers[index];
+  const [extra, setExtra] = useState<Extra>(() => (dossier ? depuisDossier(dossier) : depuisDossier({} as Dossier)));
   const [enCours, setEnCours] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [apercu, setApercu] = useState<string>("");
   const [echelle, setEchelle] = useState(0.5);
   const zone = useRef<HTMLDivElement>(null);
-  const dossier = dossiers[index];
-  const cle = dossier ? `fdt-extra-${dossier.email}` : "";
+  const cle = dossier ? `fdt-extra-${dossier.id ?? `${dossier.email}-${index}`}` : "";
 
   // Arrivée depuis la liste des clients : /studio?client=email
   useEffect(() => {
@@ -95,26 +108,65 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
     if (i >= 0) setIndex(i);
   }, [dossiers]);
 
-  // Recharge les rubriques mémorisées du client choisi.
+  // Données du dossier, puis modifications non enregistrées de cet appareil (et la photo).
   useEffect(() => {
     setApercu("");
-    if (!cle) return;
+    setInfo(null);
+    if (!dossier) return;
+    const base = depuisDossier(dossier);
     try {
       const brut = localStorage.getItem(cle);
-      setExtra(brut ? { ...EXTRA_VIDE, ...JSON.parse(brut) } : EXTRA_VIDE);
+      setExtra(brut ? { ...base, ...JSON.parse(brut) } : base);
     } catch {
-      setExtra(EXTRA_VIDE);
+      setExtra(base);
     }
-  }, [cle]);
+  }, [cle, dossier]);
 
   function changer(champ: keyof Extra, valeur: string) {
     const suite = { ...extra, [champ]: valeur };
     setExtra(suite);
+    setInfo(null);
     try {
       localStorage.setItem(cle, JSON.stringify(suite));
     } catch {
       /* stockage plein ou interdit : on continue sans mémorisation */
     }
+  }
+
+  async function enregistrer() {
+    if (!dossier?.id) {
+      setErreur("Enregistrement impossible : ce dossier n'a pas d'identifiant (colonne id).");
+      return;
+    }
+    setEnCours("save");
+    setErreur(null);
+    const { error } = await supabase
+      .from("dossiers")
+      .update({
+        domaine: extra.domaine,
+        formule: extra.formule,
+        telephone: extra.telephone.trim() || null,
+        adresse: extra.adresse.trim() || null,
+        mobilite: extra.mobilite.trim() || null,
+        profil: extra.profil.trim() || null,
+        competences: lignes(extra.competences),
+        complements: lignes(extra.complements),
+        langues: languesDe(extra),
+      })
+      .eq("id", dossier.id);
+    setEnCours(null);
+    if (error) {
+      setErreur(`Enregistrement impossible : ${error.message}. La migration 20261209000000_cv_complet.sql a-t-elle été exécutée ?`);
+      return;
+    }
+    // Seule la photo reste sur l'appareil.
+    try {
+      if (extra.photo) localStorage.setItem(cle, JSON.stringify({ photo: extra.photo }));
+      else localStorage.removeItem(cle);
+    } catch {
+      /* rien */
+    }
+    setInfo("Enregistré dans le dossier (visible sur tous les appareils).");
   }
 
   function choisirPhoto(fichier: File | undefined) {
@@ -139,32 +191,27 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
     return () => obs.disconnect();
   }, [apercu]);
 
-  async function demander(format: "pdf" | "docx" | "html") {
-    const res = await fetch("/api/cv", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domaine: extra.domaine, formule: extra.formule, format, cv: versCv(dossier, extra) }),
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.error ?? "Export impossible.");
-    }
-    return res;
-  }
-
   async function agir(format: "pdf" | "docx" | "html") {
     if (!dossier) return;
     setEnCours(format);
     setErreur(null);
     try {
-      const res = await demander(format);
+      const res = await fetch("/api/cv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domaine: extra.domaine, formule: extra.formule, format, cv: versCv(dossier, extra) }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? "Export impossible.");
+      }
       if (format === "html") {
         setApercu(await res.text());
       } else {
         const url = URL.createObjectURL(await res.blob());
         const a = document.createElement("a");
         a.href = url;
-        a.download = `CV-${dossier.prenom}-${dossier.nom}.${format}`.replace(/\s+/g, "-");
+        a.download = `CV-${dossier.prenom}-${dossier.nom}`.trim().replace(/\s+/g, "-").replace(/-+/g, "-") + `.${format}`;
         a.click();
         URL.revokeObjectURL(url);
       }
@@ -174,6 +221,27 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
       setEnCours(null);
     }
   }
+
+  const cv = dossier ? versCv(dossier, extra) : null;
+  const points = cv
+    ? controlerCv(
+        {
+          telephone: extra.telephone,
+          email: dossier.email ?? "",
+          profil: extra.profil,
+          mobilite: extra.mobilite,
+          photo: extra.photo,
+          competences: cv.competences,
+          complements: cv.complements,
+          langues: cv.langues,
+          experiences: cv.experiences.map((e) => ({ debut: e.debut, description: e.description ?? "" })),
+        },
+        extra.domaine,
+        extra.formule,
+      )
+    : [];
+  const score = points.length ? Math.round((points.filter((p) => p.ok).length / points.length) * 100) : 0;
+  const couleurScore = score >= 80 ? "bg-[#315d47]" : score >= 50 ? "bg-[#c78435]" : "bg-[#b45f4a]";
 
   const champ =
     "h-11 w-full rounded-lg border border-[#dfe5df] bg-white px-3.5 text-sm text-[#26342e] outline-none transition focus:border-[#6f987d] focus:ring-3 focus:ring-[#eaf4ef]";
@@ -203,7 +271,7 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                 <label htmlFor="ex-client" className={etiquette}>Client</label>
                 <select id="ex-client" value={index} onChange={(e) => setIndex(Number(e.target.value))} className={champ}>
                   {dossiers.map((d, i) => (
-                    <option key={`${d.email}-${i}`} value={i}>{d.prenom} {d.nom}</option>
+                    <option key={`${d.id ?? d.email}-${i}`} value={i}>{d.prenom} {d.nom}</option>
                   ))}
                 </select>
               </div>
@@ -221,24 +289,47 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
               </div>
             </div>
 
-            <details className="mt-5 rounded-lg border border-[#e7eae6] p-4">
+            <div className="mt-5 rounded-lg border border-[#e7eae6] bg-[#fbfcfa] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] font-semibold text-[#2c3b33]">Qualité du CV (standards des recruteurs en Guinée)</p>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold text-white ${couleurScore}`}>{score} %</span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#e7eae6]">
+                <div className={`h-full ${couleurScore}`} style={{ width: `${score}%` }} />
+              </div>
+              <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                {points.map((p) => (
+                  <li key={p.texte} className={`text-xs ${p.ok ? "text-[#47785b]" : "text-[#a34c3b]"}`}>
+                    <span aria-hidden="true">{p.ok ? "✓ " : "○ "}</span>
+                    <span className="sr-only">{p.ok ? "Fait : " : "À compléter : "}</span>
+                    {p.texte}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-[#89958e]">
+                Les missions et les dates se complètent dans le dossier du client. Ne saisissez que des informations confirmées par le client.
+              </p>
+            </div>
+
+            <details className="mt-5 rounded-lg border border-[#e7eae6] p-4" open>
               <summary className="cursor-pointer text-[13px] font-medium text-[#34443b]">
                 Compléter le CV (téléphone, profil, compétences, langues, photo)
               </summary>
-              <p className="mt-2 text-xs text-[#89958e]">
-                Ces rubriques ne sont pas dans le dossier : elles sont mémorisées sur cet appareil, pour ce client. Ne saisissez que des informations données par le client.
-              </p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="ex-tel" className={etiquette}>Téléphone</label>
-                  <input id="ex-tel" value={extra.telephone} onChange={(e) => changer("telephone", e.target.value)} autoComplete="off" className={champ} />
+                  <label htmlFor="ex-tel" className={etiquette}>Téléphone (+224…)</label>
+                  <input id="ex-tel" value={extra.telephone} onChange={(e) => changer("telephone", e.target.value)} autoComplete="off" inputMode="tel" className={champ} />
                 </div>
                 <div>
-                  <label htmlFor="ex-adr" className={etiquette}>Adresse / ville</label>
+                  <label htmlFor="ex-adr" className={etiquette}>Quartier, commune</label>
                   <input id="ex-adr" value={extra.adresse} onChange={(e) => changer("adresse", e.target.value)} autoComplete="off" className={champ} />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="ex-profil" className={etiquette}>Profil (2 à 4 lignes)</label>
+                  <label htmlFor="ex-mob" className={etiquette}>Mobilité (ex. Conakry, Boké, Kankan)</label>
+                  <input id="ex-mob" value={extra.mobilite} onChange={(e) => changer("mobilite", e.target.value)} autoComplete="off" className={champ} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="ex-profil" className={etiquette}>Profil (3 à 4 lignes : domaine, années d’expérience, objectif)</label>
                   <textarea id="ex-profil" rows={3} maxLength={1500} value={extra.profil} onChange={(e) => changer("profil", e.target.value)} className={zoneTexte} />
                 </div>
                 <div>
@@ -246,15 +337,15 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                   <textarea id="ex-comp" rows={4} value={extra.competences} onChange={(e) => changer("competences", e.target.value)} className={zoneTexte} />
                 </div>
                 <div>
-                  <label htmlFor="ex-compl" className={etiquette}>Certifications / outils / véhicules (un par ligne)</label>
+                  <label htmlFor="ex-compl" className={etiquette}>Certifications / outils / permis (un par ligne)</label>
                   <textarea id="ex-compl" rows={4} value={extra.complements} onChange={(e) => changer("complements", e.target.value)} className={zoneTexte} />
                 </div>
                 <div>
-                  <label htmlFor="ex-lang" className={etiquette}>Langues (ex. Français — Courant)</label>
-                  <textarea id="ex-lang" rows={3} value={extra.langues} onChange={(e) => changer("langues", e.target.value)} className={zoneTexte} />
+                  <label htmlFor="ex-lang" className={etiquette}>Langues (ex. Soussou — Langue maternelle)</label>
+                  <textarea id="ex-lang" rows={4} value={extra.langues} onChange={(e) => changer("langues", e.target.value)} className={zoneTexte} />
                 </div>
                 <div>
-                  <label htmlFor="ex-photo" className={etiquette}>Photo (PNG, JPEG, WebP, 1 Mo max)</label>
+                  <label htmlFor="ex-photo" className={etiquette}>Photo (PNG, JPEG, WebP, 1 Mo max, reste sur cet appareil)</label>
                   <input id="ex-photo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => choisirPhoto(e.target.files?.[0])} className="block w-full text-sm" />
                   {extra.photo && (
                     <button type="button" onClick={() => changer("photo", "")} className="mt-2 text-xs font-medium text-[#a34c3b] hover:underline">
@@ -263,6 +354,10 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                   )}
                 </div>
               </div>
+              <button type="button" onClick={enregistrer} disabled={enCours !== null} className={`${boutonClair} mt-4`}>
+                {enCours === "save" ? "Enregistrement…" : "Enregistrer dans le dossier"}
+              </button>
+              {info && <p role="status" className="mt-2 text-xs text-[#315d47]">{info}</p>}
             </details>
 
             <div className="mt-5 flex flex-wrap gap-3">
@@ -270,10 +365,10 @@ export default function ExportCv({ dossiers }: { dossiers: Dossier[] }) {
                 {enCours === "html" ? "Aperçu…" : "Voir l’aperçu"}
               </button>
               <button type="button" onClick={() => agir("pdf")} disabled={enCours !== null} className={bouton}>
-                {enCours === "pdf" ? "Création du PDF…" : "Télécharger en PDF"}
+                {enCours === "pdf" ? "PDF…" : "PDF"}
               </button>
               <button type="button" onClick={() => agir("docx")} disabled={enCours !== null} className={bouton}>
-                {enCours === "docx" ? "Création du Word…" : "Télécharger en Word"}
+                {enCours === "docx" ? "Word…" : "Word"}
               </button>
             </div>
             {erreur && <p role="alert" className="mt-3 text-sm text-red-700">{erreur}</p>}
