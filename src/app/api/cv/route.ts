@@ -3,9 +3,6 @@ import { estDomaine, estFormule, htmlCv, nettoyer } from "../../../lib/cv/gabari
 import { htmlVersPdf } from "../../../lib/cv/pdf";
 import { cvVersWord } from "../../../lib/cv/word";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
-
 const TYPES = {
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
