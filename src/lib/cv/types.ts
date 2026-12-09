@@ -17,7 +17,11 @@ export type CvData = {
   competences?: string[];
   /** Liste secondaire (certifications / outils / véhicules) */
   complements?: string[];
+  /** 2 à 3 personnes de référence, avec leur accord */
+  references?: { nom: string; fonction?: string; contact?: string }[];
 };
+
+export type LangueCv = "fr" | "en";
 
 export const DOMAINES: Domaine[] = ["mines", "transport", "admin", "social", "btp", "commerce", "sante", "hotellerie", "numerique"];
 export const FORMULES: Formule[] = ["essentiel", "standard", "premium"];

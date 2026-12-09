@@ -9,7 +9,7 @@ const TYPES = {
   html: "text/html; charset=utf-8",
 } as const;
 
-/** POST { domaine, formule, format: "pdf"|"docx"|"html", cv: {...} } -> fichier */
+/** POST { domaine, formule, format: "pdf"|"docx"|"html", langue?: "fr"|"en", cv: {...} } -> fichier */
 export async function POST(req: Request) {
   let b: Record<string, unknown>;
   try {
@@ -21,17 +21,18 @@ export async function POST(req: Request) {
   if (!estDomaine(b.domaine) || !estFormule(b.formule) || !(format in TYPES)) {
     return NextResponse.json({ error: "Domaine, formule ou format invalide." }, { status: 400 });
   }
-  const cv = nettoyer(b.cv);
+  const langue = b.langue === "en" ? "en" : "fr";
+  const cv = nettoyer(b.cv, langue);
   if (!cv.nom_complet) return NextResponse.json({ error: "Le nom est obligatoire." }, { status: 400 });
 
   try {
     let corps: Buffer | string;
-    if (format === "docx") corps = await cvVersWord(cv, b.domaine);
+    if (format === "docx") corps = await cvVersWord(cv, b.domaine, langue);
     else {
-      const html = await htmlCv(b.domaine, b.formule, cv);
+      const html = await htmlCv(b.domaine, b.formule, cv, langue);
       corps = format === "pdf" ? await htmlVersPdf(html) : html;
     }
-    const nom = "CV-" + cv.nom_complet.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+    const nom = (langue === "en" ? "CV-EN-" : "CV-") + cv.nom_complet.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
     return new NextResponse(typeof corps === "string" ? corps : new Uint8Array(corps), {
       headers: {
         "Content-Type": TYPES[format],

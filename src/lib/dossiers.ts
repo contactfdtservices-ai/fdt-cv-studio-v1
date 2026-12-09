@@ -10,7 +10,7 @@ export type DossierSummary = {
 
 export type Langue = { langue: string; niveau?: string };
 
-/** Les rubriques CV sont facultatives : elles n'existent qu'après la migration 20261209000000_cv_complet.sql. */
+/** Les rubriques CV sont facultatives : elles n'existent qu'après les migrations du 2026-12-09. */
 export type Dossier = DossierSummary & {
   id?: string;
   experiences: Experience[];
@@ -22,6 +22,7 @@ export type Dossier = DossierSummary & {
   competences?: string[] | null;
   complements?: string[] | null;
   langues?: Langue[] | null;
+  referents?: { nom: string; fonction?: string; contact?: string }[] | null;
   domaine?: string | null;
   formule?: string | null;
 };

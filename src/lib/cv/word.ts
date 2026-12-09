@@ -1,6 +1,6 @@
 import { BorderStyle, Document, Packer, Paragraph, TextRun } from "docx";
 import { ACCENT } from "./gabarits";
-import { CvData, Domaine } from "./types";
+import { CvData, Domaine, LangueCv } from "./types";
 
 const POLICE = "Calibri";
 
@@ -15,9 +15,15 @@ function lignes(texte: string): Paragraph[] {
   });
 }
 
+const LIBELLES = {
+  fr: { profil: "Profil", exp: "Expérience professionnelle", form: "Formation", comp: "Compétences", compl: "Certifications et outils", langues: "Langues", refs: "Références" },
+  en: { profil: "Profile", exp: "Professional experience", form: "Education", comp: "Skills", compl: "Certifications and tools", langues: "Languages", refs: "References" },
+};
+
 /** Word simple et modifiable : vrais titres, vraies puces, aucun tableau ni zone de texte. */
-export async function cvVersWord(cv: CvData, domaine: Domaine): Promise<Buffer> {
+export async function cvVersWord(cv: CvData, domaine: Domaine, langue: LangueCv = "fr"): Promise<Buffer> {
   const accent = ACCENT[domaine];
+  const L = LIBELLES[langue];
   const titre = (t: string) =>
     new Paragraph({
       heading: "Heading2",
@@ -32,10 +38,10 @@ export async function cvVersWord(cv: CvData, domaine: Domaine): Promise<Buffer> 
   const contact = [cv.telephone, cv.email, cv.adresse].filter(Boolean).join("  |  ");
   if (contact) e.push(new Paragraph({ children: [new TextRun({ text: contact, font: POLICE, size: 20, color: "555555" })] }));
 
-  if (cv.profil) e.push(titre("Profil"), ...lignes(cv.profil));
+  if (cv.profil) e.push(titre(L.profil), ...lignes(cv.profil));
 
   if (cv.experiences?.length) {
-    e.push(titre("Expérience professionnelle"));
+    e.push(titre(L.exp));
     for (const x of cv.experiences) {
       e.push(new Paragraph({
         keepNext: true, spacing: { before: 120 },
@@ -51,7 +57,7 @@ export async function cvVersWord(cv: CvData, domaine: Domaine): Promise<Buffer> 
   }
 
   if (cv.formations?.length) {
-    e.push(titre("Formation"));
+    e.push(titre(L.form));
     for (const f of cv.formations) {
       e.push(new Paragraph({
         spacing: { before: 80 },
@@ -68,13 +74,27 @@ export async function cvVersWord(cv: CvData, domaine: Domaine): Promise<Buffer> 
     if (!l?.length) return;
     e.push(titre(t), ...l.map((x) => new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: x, font: POLICE, size: 21 })] })));
   };
-  puces("Compétences", cv.competences);
-  puces("Certifications et outils", cv.complements);
+  puces(L.comp, cv.competences);
+  puces(L.compl, cv.complements);
 
   if (cv.langues?.length) {
-    e.push(titre("Langues"));
+    e.push(titre(L.langues));
     for (const l of cv.langues) {
       e.push(new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: l.niveau ? `${l.langue} — ${l.niveau}` : l.langue, font: POLICE, size: 21 })] }));
+    }
+  }
+
+  if (cv.references?.length) {
+    e.push(titre(L.refs));
+    for (const r of cv.references) {
+      e.push(new Paragraph({
+        spacing: { before: 60 },
+        children: [
+          new TextRun({ text: r.nom, bold: true, font: POLICE, size: 21 }),
+          ...(r.fonction ? [new TextRun({ text: ` — ${r.fonction}`, font: POLICE, size: 21 })] : []),
+          ...(r.contact ? [new TextRun({ text: `  ${r.contact}`, italics: true, font: POLICE, size: 19, color: "666666" })] : []),
+        ],
+      }));
     }
   }
 
