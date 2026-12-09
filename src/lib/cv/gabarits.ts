@@ -42,7 +42,8 @@ function emblemer(h: string, d: Domaine, t: Theme): string {
   let css = `.emb{position:absolute;right:${premium ? "12mm" : "0"};top:${premium ? "9mm" : "0"};width:${taille};height:${taille}}.emb svg{width:100%;height:100%;display:block}header,.hero{position:relative}`;
   if (premium) {
     const motif = encodeURIComponent(svgIcone(d, "#ffffff", 0.13)).replace(/'/g, "%27");
-    css += `.hero{padding-right:44mm;background-image:url("data:image/svg+xml,${motif}");background-size:15mm}`;
+    const clair = eclaircir(t.accent);
+    css += `.side h2,.side li:before{color:#${clair}}.hero{padding-right:44mm;background-image:url("data:image/svg+xml,${motif}");background-size:15mm}`;
   } else css += "header{padding-right:26mm}";
   const emb = `<div class="emb" aria-hidden="true">${svg}</div>`;
   return h
@@ -66,6 +67,14 @@ function habiller(h: string, d: Domaine): string {
   );
 }
 
+const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+/** 2009-12 -> déc. 2009 (valeurs des champs « mois » du formulaire). */
+const dateFr = (v: string) =>
+  v.replace(/(\d{4})-(0[1-9]|1[0-2])/g, (_, a: string, m: string) => `${MOIS[Number(m) - 1]} ${a}`);
+const ligne = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const eclaircir = (hex: string, k = 0.55) =>
+  [0, 2, 4].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, "0")).join("");
+
 const txt = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const liste = <T>(v: unknown, max: number, f: (x: Record<string, unknown>) => T | null): T[] =>
   Array.isArray(v)
@@ -78,18 +87,18 @@ const chaines = (v: unknown, max: number) =>
 export function nettoyer(brut: unknown): CvData {
   const o = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
   return {
-    nom_complet: txt(o.nom_complet, 120),
-    titre: txt(o.titre, 150),
+    nom_complet: ligne(o.nom_complet, 120),
+    titre: ligne(o.titre, 150),
     profil: txt(o.profil, 1500),
     telephone: txt(o.telephone, 40),
     email: txt(o.email, 120),
     adresse: txt(o.adresse, 160),
     photo: typeof o.photo === "string" ? o.photo.slice(0, 2_000_000) : "",
     experiences: liste(o.experiences, 12, (x) => ({
-      poste: txt(x.poste, 150), entreprise: txt(x.entreprise, 150), debut: txt(x.debut, 30),
-      fin: txt(x.fin, 30), description: txt(x.description, 1500),
+      poste: txt(x.poste, 150), entreprise: txt(x.entreprise, 150), debut: dateFr(txt(x.debut, 30)),
+      fin: dateFr(txt(x.fin, 30)), description: txt(x.description, 1500),
     })),
-    formations: liste(o.formations, 10, (x) => ({ diplome: txt(x.diplome, 150), ecole: txt(x.ecole, 150), annee: txt(x.annee, 30) })),
+    formations: liste(o.formations, 10, (x) => ({ diplome: txt(x.diplome, 150), ecole: txt(x.ecole, 150), annee: dateFr(txt(x.annee, 40)) })),
     langues: liste(o.langues, 8, (x) => ({ langue: txt(x.langue, 40), niveau: txt(x.niveau, 40) })),
     competences: chaines(o.competences, 12),
     complements: chaines(o.complements, 10),
