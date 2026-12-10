@@ -8,9 +8,23 @@ export type DossierSummary = {
   statut: string;
 };
 
+export type Langue = { langue: string; niveau?: string };
+
+/** Les rubriques CV sont facultatives : elles n'existent qu'après les migrations du 2026-12-09. */
 export type Dossier = DossierSummary & {
+  id?: string;
   experiences: Experience[];
   formations: Formation[];
+  telephone?: string | null;
+  adresse?: string | null;
+  mobilite?: string | null;
+  profil?: string | null;
+  competences?: string[] | null;
+  complements?: string[] | null;
+  langues?: Langue[] | null;
+  referents?: { nom: string; fonction?: string; contact?: string }[] | null;
+  domaine?: string | null;
+  formule?: string | null;
 };
 
 export type Experience = {
@@ -42,15 +56,18 @@ export async function getDossiers(): Promise<DossierSummary[]> {
 }
 
 export async function getDossiersForStudio(): Promise<Dossier[]> {
-  const { data, error } = await supabase
-    .from("dossiers")
-    .select("nom, prenom, email, poste, statut, experiences, formations");
+  // « * » : fonctionne avant comme après l'ajout des colonnes CV.
+  const { data, error } = await supabase.from("dossiers").select("*");
 
   if (error) {
     throw new Error(`Impossible de récupérer les dossiers : ${error.message}`);
   }
 
-  return data;
+  return (data ?? []).map((d) => ({
+    ...d,
+    experiences: Array.isArray(d.experiences) ? d.experiences : [],
+    formations: Array.isArray(d.formations) ? d.formations : [],
+  })) as Dossier[];
 }
 
 export function getStatusStyle(status: string) {
@@ -59,6 +76,8 @@ export function getStatusStyle(status: string) {
       return "bg-[#eaf4ef] text-[#3d8061]";
     case "En attente client":
       return "bg-[#fff3e5] text-[#ad722c]";
+    case "À relire":
+      return "bg-[#fff3d6] text-[#8a6d1f]";
     case "Terminé":
       return "bg-[#edf1fb] text-[#637bb6]";
     default:
