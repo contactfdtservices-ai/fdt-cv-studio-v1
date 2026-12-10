@@ -38,12 +38,11 @@ const navigationItems = [
     ),
   },
   {
-    label: "Importer un CV",
+    label: "Dossier express",
     href: "/dossiers/importer",
     icon: (
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 4v11m0 0-4-4m4 4 4-4" />
-        <path d="M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" />
+        <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z" />
       </svg>
     ),
   },
@@ -52,8 +51,8 @@ const navigationItems = [
 export default function Sidebar() {
   const pathname = usePathname();
 
-  // La page de connexion s'affiche sans menu.
-  if (pathname === "/connexion") return null;
+  // La connexion et le formulaire public du client s'affichent sans menu.
+  if (pathname === "/connexion" || pathname.startsWith("/formulaire")) return null;
 
   return (
     <aside className="flex w-full shrink-0 flex-col bg-[#13241f] px-5 py-6 text-white md:min-h-screen md:w-[248px] md:px-4">
@@ -99,7 +98,7 @@ export default function Sidebar() {
       <div className="mt-auto hidden rounded-xl border border-[#2f463b] bg-[#1b3027] p-4 md:block">
         <p className="text-xs font-medium text-white">Un CV à créer ?</p>
         <p className="mt-1 text-[11px] leading-5 text-[#b3c1b9]">
-          Ouvrez un nouveau dossier ou importez l’ancien CV du client.
+          Client pressé : Dossier express, l’IA remplit tout à partir de ses fichiers et notes vocales.
         </p>
         <Link
           href="/dossiers/nouveau"
@@ -111,7 +110,7 @@ export default function Sidebar() {
           href="/dossiers/importer"
           className="mt-2 inline-flex h-9 w-full items-center justify-center rounded-lg border border-[#e0b84c]/60 text-xs font-medium text-[#e0b84c] transition hover:bg-[#24392f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          Importer un ancien CV
+          Dossier express
         </Link>
       </div>
 

@@ -49,12 +49,13 @@ export function tacheExtraire(texteMasque: string): TacheJson | null {
   if (texte.length < 80) return null;
   return {
     maxTokens: 4000,
-    system: `Tâche : extraire les informations d'un CV existant pour remplir un dossier. ${JSON_SEUL}
+    system: `Tâche : extraire les informations d'un CV existant et/ou de notes vocales transcrites où le client parle de son parcours, pour remplir un dossier. ${JSON_SEUL}
 Forme attendue :
 ${FORME_CV}
 ${REGLES_CV}
+- Dans une note vocale, ne garde que les faits dits clairement ; ignore les hésitations.
 - [CANDIDAT] remplace le nom du candidat : ne le recopie nulle part.`,
-    prompt: `CV à extraire :\n${texte}`,
+    prompt: `Documents à extraire :\n${texte}`,
   };
 }
 
@@ -108,7 +109,8 @@ export function tacheCompleter(body: Record<string, unknown>): TacheJson | null 
       const o = f && typeof f === "object" ? (f as Record<string, unknown>) : {};
       return `- ${chaine(o.diplome, 150)}, ${chaine(o.etablissement, 150)} (${chaine(o.dateFin, 10) || chaine(o.dateDebut, 10)})`;
     });
-  if (experiences.length === 0 && formations.length === 0) return null;
+  const notes = anonymiser(chaine(body.notes, 4000));
+  if (experiences.length === 0 && formations.length === 0 && !notes) return null;
   return {
     maxTokens: 4000,
     system: `Tâche : aider à compléter un CV pour le marché de l'emploi en Guinée. ${JSON_SEUL}
@@ -117,7 +119,8 @@ Règles :
 - profil : 3 phrases au plus. Domaine, nombre d'années d'expérience calculé à partir des dates, poste visé. Aucune qualité ni résultat qui ne soit pas écrit.
 - competences : 4 à 8 compétences courtes, chacune visible dans un intitulé de poste, une mission ou un diplôme fournis. Aucune autre.
 - missions : pour chaque expérience qui a des missions écrites, réécris-les en 3 à 5 puces "- " qui commencent par un verbe d'action au présent. Garde tous les chiffres écrits, n'en ajoute aucun. index = numéro entre crochets.
-- questions : 2 à 5 questions courtes à poser au client pour rendre le CV plus fort (chiffres, outils, résultats, missions manquantes).`,
-    prompt: `Poste visé : ${chaine(body.poste, 150)}\nProfil actuel : ${anonymiser(chaine(body.profil, 800)) || "aucun"}\nCompétences actuelles : ${chaines(body.competences, 15).join(" ; ") || "aucune"}\n\nExpériences :\n${experiences.join("\n\n") || "aucune"}\n\nFormations :\n${formations.join("\n") || "aucune"}`,
+- questions : 2 à 5 questions courtes à poser au client pour rendre le CV plus fort (chiffres, outils, résultats, missions manquantes).
+- Les « réponses du client » sont des faits donnés par le client : tu peux les utiliser pour le profil, les compétences et les missions.`,
+    prompt: `Poste visé : ${chaine(body.poste, 150)}\nProfil actuel : ${anonymiser(chaine(body.profil, 800)) || "aucun"}\nCompétences actuelles : ${chaines(body.competences, 15).join(" ; ") || "aucune"}\n\nExpériences :\n${experiences.join("\n\n") || "aucune"}\n\nFormations :\n${formations.join("\n") || "aucune"}${notes ? `\n\nRéponses du client :\n${notes}` : ""}`,
   };
 }

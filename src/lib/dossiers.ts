@@ -76,6 +76,8 @@ export function getStatusStyle(status: string) {
       return "bg-[#eaf4ef] text-[#3d8061]";
     case "En attente client":
       return "bg-[#fff3e5] text-[#ad722c]";
+    case "À relire":
+      return "bg-[#fff3d6] text-[#8a6d1f]";
     case "Terminé":
       return "bg-[#edf1fb] text-[#637bb6]";
     default:

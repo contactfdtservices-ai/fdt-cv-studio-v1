@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getDossiers, getInitials, getStatusStyle } from "@/lib/dossiers";
+import EnvoyerFormulaire from "../envoyer-formulaire";
 
 export const instant = false;
 
@@ -9,7 +10,7 @@ export default async function ClientsPage() {
   return (
     <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
       <div className="mx-auto max-w-[1180px]">
-        <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+        <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
           <div>
             <p className="mb-2 text-xs font-medium text-[#78877f]">
               FDT Services <span className="px-1 text-[#b2bbb5]">/</span>{" "}
@@ -22,15 +23,18 @@ export default async function ClientsPage() {
               Retrouvez les clients et leurs dossiers CV.
             </p>
           </div>
-          <Link
-            href="/dossiers/nouveau"
-            className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-lg bg-[#315d47] px-4 text-[13px] font-medium text-white shadow-sm transition hover:bg-[#274d3a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315d47]"
-          >
-            <span aria-hidden="true" className="text-lg leading-none">
-              +
-            </span>
-            Nouveau dossier
-          </Link>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+            <EnvoyerFormulaire />
+            <Link
+              href="/dossiers/nouveau"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#315d47] px-4 text-[13px] font-medium text-white shadow-sm transition hover:bg-[#274d3a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315d47]"
+            >
+              <span aria-hidden="true" className="text-lg leading-none">
+                +
+              </span>
+              Nouveau dossier
+            </Link>
+          </div>
         </header>
 
         <section
@@ -85,7 +89,7 @@ export default async function ClientsPage() {
                       {client.statut}
                     </span>
                     <span className="whitespace-nowrap text-xs font-medium text-[#47785b]">
-                      Créer le CV <span aria-hidden="true">→</span>
+                      {client.statut === "À relire" ? "Relire" : "Créer le CV"} <span aria-hidden="true">→</span>
                     </span>
                   </div>
                 </Link>

@@ -21,6 +21,8 @@ type Propose = {
   experiences: Experience[];
   formations: Formation[];
   source?: "texte" | "image";
+  lu?: string[];
+  questions?: string[];
 };
 
 const champ =
@@ -33,10 +35,17 @@ const bouton =
 
 const lignes = (t: string) => t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
+/** Numéro WhatsApp au format wa.me (224 ajouté si absent). */
+const numeroWa = (tel: string) => {
+  const c = tel.replace(/\D/g, "");
+  return !c ? "" : c.startsWith("224") ? c : `224${c}`;
+};
+
 export default function ImporterCvPage() {
   const [etat, setEtat] = useState<"saisie" | "analyse" | "revue" | "enregistrement" | "fini">("saisie");
   const [erreur, setErreur] = useState<string | null>(null);
   const [p, setP] = useState<Propose | null>(null);
+  const [copie, setCopie] = useState(false);
 
   async function analyser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,16 +57,19 @@ export default function ImporterCvPage() {
       const envoi = new FormData();
       envoi.append("prenom", String(saisie.get("prenom") ?? ""));
       envoi.append("nom", String(saisie.get("nom") ?? ""));
-      const pdf = fichiers.find((f) => f.type === "application/pdf");
-      if (pdf) envoi.append("cv", pdf);
-      else {
-        if (fichiers.length > 3) throw new Error("3 photos au maximum.");
-        for (const f of fichiers) envoi.append("images", await compresserImage(f), f.name);
-      }
+      const pdfs = fichiers.filter((f) => f.type === "application/pdf");
+      const audios = fichiers.filter((f) => f.type.startsWith("audio/") || /\.(opus|ogg|oga|m4a|mp3|wav|aac|amr|webm)$/i.test(f.name));
+      const photos = fichiers.filter((f) => f.type.startsWith("image/"));
+      if (pdfs.length > 1) throw new Error("Un seul PDF à la fois.");
+      if (photos.length > 3 || audios.length > 3) throw new Error("3 photos et 3 notes vocales au maximum.");
+      if (pdfs[0]) envoi.append("cv", pdfs[0]);
+      for (const a of audios) envoi.append("audios", a, a.name);
+      for (const f of photos) envoi.append("images", await compresserImage(f), f.name);
       const res = await fetch("/api/import-cv", { method: "POST", body: envoi });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Analyse impossible.");
       setP(data as Propose);
+      setCopie(false);
       setEtat("revue");
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Analyse impossible.");
@@ -78,7 +90,7 @@ export default function ImporterCvPage() {
       nom: p.nom,
       email: p.email,
       poste: p.poste,
-      statut: "En cours",
+      statut: p.questions?.length ? "En attente client" : "En cours",
       telephone: p.telephone || null,
       adresse: p.adresse || null,
       mobilite: p.mobilite || null,
@@ -104,11 +116,11 @@ export default function ImporterCvPage() {
       <div className="mx-auto max-w-[920px]">
         <p className="mb-2 text-xs font-medium text-[#78877f]">
           <Link href="/" className="transition hover:text-[#315d47]">FDT Services</Link>{" "}
-          <span className="px-1 text-[#b2bbb5]">/</span> Importer un ancien CV
+          <span className="px-1 text-[#b2bbb5]">/</span> Dossier express
         </p>
-        <h1 className="text-[26px] font-semibold tracking-tight text-[#23352d] sm:text-[30px]">Importer un ancien CV</h1>
+        <h1 className="text-[26px] font-semibold tracking-tight text-[#23352d] sm:text-[30px]">Dossier express</h1>
         <p className="mt-1.5 text-sm text-[#78877f]">
-          L’IA lit le PDF ou les photos du CV papier et pré-remplit le dossier. Vous relisez tout avant de l’enregistrer.
+          Déposez tout ce que le client a envoyé : ancien CV (PDF ou photo), diplômes, notes vocales WhatsApp. L’IA lit et écoute tout, remplit le dossier et prépare les questions qui manquent.
         </p>
 
         {etat === "fini" ? (
@@ -117,7 +129,7 @@ export default function ImporterCvPage() {
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href={`/studio?client=${encodeURIComponent(p?.email ?? "")}`} className={bouton}>Ouvrir dans le Studio</Link>
               <button type="button" onClick={() => { setP(null); setEtat("saisie"); }} className="inline-flex h-11 items-center rounded-lg border border-[#dfe5df] px-4 text-[13px] font-medium text-[#526158]">
-                Importer un autre CV
+                Nouveau dossier express
               </button>
             </div>
           </div>
@@ -132,21 +144,20 @@ export default function ImporterCvPage() {
               <input id="nom" name="nom" required autoComplete="off" className={champ} />
             </div>
             <div className="sm:col-span-2">
-              <label htmlFor="fichiers" className={etiquette}>CV en PDF (5 Mo max) ou 1 à 3 photos des pages *</label>
-              <input id="fichiers" name="fichiers" type="file" accept="application/pdf,image/*" multiple required className="block w-full text-sm" />
+              <label htmlFor="fichiers" className={etiquette}>Fichiers du client : 1 PDF, jusqu’à 3 photos, jusqu’à 3 notes vocales *</label>
+              <input id="fichiers" name="fichiers" type="file" accept="application/pdf,image/*,audio/*,.opus,.ogg,.m4a,.amr" multiple required className="block w-full text-sm" />
               <p className="mt-2 text-xs text-[#89958e]">
-                PDF avec texte : le nom, l’e-mail et le téléphone sont retirés avant l’envoi à l’IA. Photo ou PDF scanné : l’IA lit l’image entière, nom et contacts compris.
-                Photographiez à plat, bien éclairé, une page par photo.
+                Sur WhatsApp : appui long sur le fichier ou la note vocale, puis « Partager » ou « Enregistrer ». Dans un PDF avec du texte, le nom et les contacts sont retirés avant l’IA ; une photo ou une note vocale est lue en entier.
               </p>
             </div>
             <label className="flex items-start gap-2 text-xs text-[#526158] sm:col-span-2">
               <input type="checkbox" required className="mt-0.5" />
-              Le client a accepté que son CV soit analysé par l’IA.
+              Le client a accepté que ses documents et notes vocales soient analysés par l’IA.
             </label>
             {erreur && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{erreur}</p>}
             <div className="sm:col-span-2">
               <button type="submit" disabled={etat === "analyse"} className={bouton}>
-                {etat === "analyse" ? "Lecture du CV en cours (jusqu’à 1 minute 30)…" : "Analyser le CV"}
+                {etat === "analyse" ? "Lecture et écoute en cours (jusqu’à 2 minutes)…" : "Remplir le dossier avec l’IA"}
               </button>
             </div>
           </form>
@@ -155,7 +166,22 @@ export default function ImporterCvPage() {
             <p className="rounded-lg bg-[#fff8e8] px-4 py-3 text-xs text-[#8a6d1f]">
               Vérifiez chaque champ avec le client : l’IA peut se tromper ou oublier une information.
               {p.source === "image" && " Lu depuis une image : contrôlez surtout les dates, les chiffres et les mots marqués [ILLISIBLE]."}
+              {p.lu?.length ? ` Sources lues : ${p.lu.join(", ")}.` : ""}
             </p>
+            {p.questions && p.questions.length > 0 && (() => {
+              const message = `Bonjour ${p.prenom}, pour finaliser votre CV, merci de répondre à ces questions (une note vocale suffit) :\n${p.questions.map((q, i) => `${i + 1}. ${q}`).join("\n")}\nMerci, FDT Services`;
+              return (
+                <div className="rounded-lg border border-[#cbd8ce] bg-[#f7faf6] p-4">
+                  <p className="text-sm font-semibold text-[#23352d]">Il manque des informations : message prêt pour le client</p>
+                  <pre className="mt-2 whitespace-pre-wrap font-sans text-xs leading-5 text-[#34443b]">{message}</pre>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a href={`https://wa.me/${numeroWa(p.telephone)}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener" className="inline-flex h-10 items-center rounded-lg bg-[#315d47] px-4 text-sm font-medium text-white">Envoyer sur WhatsApp</a>
+                    <button type="button" onClick={async () => { await navigator.clipboard.writeText(message).catch(() => undefined); setCopie(true); }} className="inline-flex h-10 items-center rounded-lg border border-[#cbd8ce] bg-white px-4 text-sm text-[#315d47]">{copie ? "Copié" : "Copier"}</button>
+                  </div>
+                  <p className="mt-2 text-[11px] text-[#89958e]">Créez le dossier maintenant (statut « En attente client »). Quand le client répond, déposez sa note vocale dans le Studio, étape Contenu, « Réponse du client ».</p>
+                </div>
+              );
+            })()}
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label htmlFor="r-email" className={etiquette}>E-mail *</label><input id="r-email" value={p.email} onChange={(e) => maj("email", e.target.value)} className={champ} /></div>
               <div><label htmlFor="r-tel" className={etiquette}>Téléphone</label><input id="r-tel" value={p.telephone} onChange={(e) => maj("telephone", e.target.value)} className={champ} /></div>
