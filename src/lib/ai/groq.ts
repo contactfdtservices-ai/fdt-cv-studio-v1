@@ -143,3 +143,34 @@ export async function visionIA(
     return { ok: false, status: 504, error: "L'IA ne répond pas, réessayez." };
   }
 }
+
+/** Notes vocales (WhatsApp…) -> texte, avec Whisper chez Groq. */
+export async function transcrireAudio(fichier: File): Promise<ResultatIA> {
+  const cle = process.env.GROQ_API_KEY;
+  if (!cle) return { ok: false, status: 500, error: "Clé IA manquante (GROQ_API_KEY)." };
+  // Les notes WhatsApp arrivent souvent en .opus : c'est de l'Ogg, que Whisper accepte sous ce nom.
+  const nom = /\.(opus|oga)$/i.test(fichier.name) ? fichier.name.replace(/\.(opus|oga)$/i, ".ogg") : fichier.name || "note.ogg";
+  const form = new FormData();
+  form.append("file", new File([await fichier.arrayBuffer()], nom, { type: fichier.type || "audio/ogg" }));
+  form.append("model", process.env.GROQ_AUDIO_MODEL ?? "whisper-large-v3-turbo");
+  form.append("language", "fr");
+  form.append("response_format", "json");
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cle}` },
+      body: form,
+      signal: AbortSignal.timeout(120000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text = String(data.text ?? "").trim();
+      return text ? { ok: true, text } : { ok: false, status: 422, error: "Aucune parole reconnue dans la note vocale." };
+    }
+    if (res.status === 429) return { ok: false, status: 429, error: "Limite de transcription atteinte, réessayez plus tard." };
+    if (res.status === 413) return { ok: false, status: 413, error: "Note vocale trop longue." };
+    return { ok: false, status: 502, error: "Transcription impossible : vérifiez GROQ_AUDIO_MODEL." };
+  } catch {
+    return { ok: false, status: 504, error: "La transcription ne répond pas, réessayez." };
+  }
+}

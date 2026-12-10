@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { compresserImage } from "@/lib/images-client";
 
 type Proposition = {
   profil: string;
@@ -31,6 +32,29 @@ export default function CompleterIA({
   const [choix, setChoix] = useState<Set<string>>(new Set());
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [ecoute, setEcoute] = useState(false);
+
+  async function lireReponse(fichiers: FileList | null) {
+    if (!fichiers?.length) return;
+    setEcoute(true);
+    setErreur(null);
+    try {
+      const form = new FormData();
+      for (const f of Array.from(fichiers).slice(0, 3)) {
+        if (f.type.startsWith("image/")) form.append("images", await compresserImage(f), f.name);
+        else form.append("audios", f, f.name);
+      }
+      const res = await fetch("/api/transcrire", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Lecture impossible.");
+      setNotes((n) => `${n}${n ? "\n\n" : ""}${data.texte}`);
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : "Lecture impossible.");
+    } finally {
+      setEcoute(false);
+    }
+  }
 
   async function proposer() {
     setChargement(true);
@@ -39,7 +63,7 @@ export default function CompleterIA({
       const res = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tache: "completer", poste, profil, competences, experiences, formations }),
+        body: JSON.stringify({ tache: "completer", poste, profil, competences, experiences, formations, notes }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "L’IA n’a pas pu proposer de contenu.");
@@ -88,14 +112,27 @@ export default function CompleterIA({
         <button
           type="button"
           onClick={proposer}
-          disabled={chargement || experiences.length + formations.length === 0}
+          disabled={chargement || (experiences.length + formations.length === 0 && !notes.trim())}
           className="inline-flex h-10 items-center rounded-lg bg-[#13241f] px-4 text-sm font-semibold text-[#e0b84c] transition hover:bg-[#24392f] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {chargement ? "L’IA rédige… (30 s environ)" : p ? "Proposer à nouveau" : "Proposer"}
         </button>
       </div>
-      {experiences.length + formations.length === 0 && (
-        <p className="mt-2 text-xs text-[#a34c3b]">Ajoutez d’abord au moins une expérience ou une formation au dossier.</p>
+      <div className="mt-3 rounded-lg bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-[#526158]">Réponse du client (facultatif) : note vocale ou photo</p>
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-[#cbd8ce] px-3 text-xs font-medium text-[#315d47]">
+            {ecoute ? "Écoute…" : "Ajouter"}
+            <input type="file" accept="audio/*,image/*,.opus,.ogg,.m4a,.amr" multiple className="sr-only" disabled={ecoute} onChange={(e) => { lireReponse(e.target.files); e.target.value = ""; }} />
+          </label>
+        </div>
+        {notes && (
+          <textarea aria-label="Réponse du client" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-2 w-full rounded-lg border border-[#dfe5df] p-2 text-xs text-[#34443b]" />
+        )}
+        {notes && <p className="mt-1 text-[11px] text-[#89958e]">Cliquez sur « Proposer » : l’IA utilise cette réponse pour le profil, les compétences et les missions.</p>}
+      </div>
+      {experiences.length + formations.length === 0 && !notes.trim() && (
+        <p className="mt-2 text-xs text-[#a34c3b]">Ajoutez au moins une expérience, une formation ou une réponse du client.</p>
       )}
       {erreur && <p role="alert" className="mt-3 text-sm text-red-700">{erreur}</p>}
 
