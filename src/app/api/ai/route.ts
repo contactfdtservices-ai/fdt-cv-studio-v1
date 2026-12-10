@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { chatIA } from "@/lib/ai/groq";
-import { chaines, lireJson } from "@/lib/ai/json";
+import { chaine, chaines, lireJson } from "@/lib/ai/json";
 import { tacheAmeliorer, tacheLettre } from "@/lib/ai/taches";
-import { tacheAdapter, tacheTraduire } from "@/lib/ai/taches-json";
+import { tacheAdapter, tacheCompleter, tacheTraduire } from "@/lib/ai/taches-json";
 import { fusionnerTraduction, partieATraduire } from "@/lib/cv/traduction";
 
 const invalide = () =>
@@ -55,6 +55,29 @@ export async function POST(req: Request) {
     const j = lireJson(r.text);
     if (!j) return NextResponse.json({ error: "Réponse de l'IA illisible, réessayez." }, { status: 502 });
     return NextResponse.json({ data: fusionnerTraduction(body.cv as Record<string, unknown>, j) });
+  }
+
+  // Compléter le CV : propositions validées une par une dans le Studio.
+  if (body.tache === "completer") {
+    const tache = tacheCompleter(body);
+    if (!tache) return invalide();
+    const r = await chatIA(tache.system, tache.prompt, { maxTokens: tache.maxTokens, delaiMs: 60000 });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    const j = lireJson(r.text);
+    if (!j) return NextResponse.json({ error: "Réponse de l'IA illisible, réessayez." }, { status: 502 });
+    const nbExp = Array.isArray(body.experiences) ? Math.min(body.experiences.length, 8) : 0;
+    const missions = (Array.isArray(j.missions) ? j.missions : [])
+      .map((m) => (m && typeof m === "object" ? (m as Record<string, unknown>) : {}))
+      .map((m) => ({ index: Number(m.index), texte: chaine(m.texte, 1500) }))
+      .filter((m) => Number.isInteger(m.index) && m.index >= 0 && m.index < nbExp && m.texte);
+    return NextResponse.json({
+      data: {
+        profil: chaine(j.profil, 800),
+        competences: chaines(j.competences, 8, 80),
+        missions: missions.filter((m, i) => missions.findIndex((x) => x.index === m.index) === i),
+        questions: chaines(j.questions, 5, 200),
+      },
+    });
   }
 
   return invalide();

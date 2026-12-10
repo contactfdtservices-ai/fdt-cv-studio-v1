@@ -1,7 +1,7 @@
 import { anonymiser } from "./anonymiser";
 import { chaine, chaines } from "./json";
 
-/** Tâches IA qui répondent en JSON (import, adaptation à une offre, traduction). */
+/** Tâches IA qui répondent en JSON (import, adaptation à une offre, traduction, complétion). */
 export type TacheJson = { system: string; prompt: string; maxTokens: number };
 
 const JSON_SEUL = "Réponds UNIQUEMENT avec un objet JSON valide, sans texte ni balise autour.";
@@ -88,5 +88,36 @@ Renvoie exactement la même structure JSON, avec les mêmes clés et le même no
 - Ne traduis pas les noms d'entreprises, d'établissements, de lieux ni les sigles.
 - Garde les puces "- " des descriptions.`,
     prompt: JSON.stringify(cv),
+  };
+}
+
+/**
+ * « Compléter avec l'IA » : propose un profil, des compétences et des missions mieux rédigées
+ * à partir du dossier seul. Tout est proposé, rien n'est appliqué sans validation.
+ */
+export function tacheCompleter(body: Record<string, unknown>): TacheJson | null {
+  const experiences = (Array.isArray(body.experiences) ? body.experiences : [])
+    .slice(0, 8)
+    .map((e, i) => {
+      const o = e && typeof e === "object" ? (e as Record<string, unknown>) : {};
+      return `[${i}] ${chaine(o.titre, 150)} — ${chaine(o.entreprise, 150)} (${chaine(o.dateDebut, 10) || "?"} – ${chaine(o.dateFin, 10) || "en cours"})\n${anonymiser(chaine(o.description, 1200)) || "(aucune mission écrite)"}`;
+    });
+  const formations = (Array.isArray(body.formations) ? body.formations : [])
+    .slice(0, 6)
+    .map((f) => {
+      const o = f && typeof f === "object" ? (f as Record<string, unknown>) : {};
+      return `- ${chaine(o.diplome, 150)}, ${chaine(o.etablissement, 150)} (${chaine(o.dateFin, 10) || chaine(o.dateDebut, 10)})`;
+    });
+  if (experiences.length === 0 && formations.length === 0) return null;
+  return {
+    maxTokens: 4000,
+    system: `Tâche : aider à compléter un CV pour le marché de l'emploi en Guinée. ${JSON_SEUL}
+Forme attendue : {"profil":"","competences":[""],"missions":[{"index":0,"texte":"- ..."}],"questions":[""]}
+Règles :
+- profil : 3 phrases au plus. Domaine, nombre d'années d'expérience calculé à partir des dates, poste visé. Aucune qualité ni résultat qui ne soit pas écrit.
+- competences : 4 à 8 compétences courtes, chacune visible dans un intitulé de poste, une mission ou un diplôme fournis. Aucune autre.
+- missions : pour chaque expérience qui a des missions écrites, réécris-les en 3 à 5 puces "- " qui commencent par un verbe d'action au présent. Garde tous les chiffres écrits, n'en ajoute aucun. index = numéro entre crochets.
+- questions : 2 à 5 questions courtes à poser au client pour rendre le CV plus fort (chiffres, outils, résultats, missions manquantes).`,
+    prompt: `Poste visé : ${chaine(body.poste, 150)}\nProfil actuel : ${anonymiser(chaine(body.profil, 800)) || "aucun"}\nCompétences actuelles : ${chaines(body.competences, 15).join(" ; ") || "aucune"}\n\nExpériences :\n${experiences.join("\n\n") || "aucune"}\n\nFormations :\n${formations.join("\n") || "aucune"}`,
   };
 }

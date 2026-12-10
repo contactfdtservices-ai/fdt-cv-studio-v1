@@ -1,6 +1,5 @@
 import { getDossiersForStudio } from "@/lib/dossiers";
-import AssistantIA from "./assistant-ia";
-import ExportCv from "./export-cv";
+import AssistantCv from "./assistant-cv";
 
 export const instant = false;
 
@@ -9,21 +8,13 @@ export default async function StudioPage() {
 
   return (
     <div className="min-w-0">
-      <main className="px-5 pb-6 pt-8 sm:px-8 lg:px-12 lg:pt-10">
-        <div className="mx-auto max-w-[1180px]">
-          <p className="mb-2 text-xs font-medium text-[#78877f]">
-            FDT Services <span className="px-1 text-[#b2bbb5]">/</span> Création
-          </p>
-          <h1 className="text-[26px] font-semibold tracking-tight text-[#23352d] sm:text-[30px]">
-            Studio de Création CV
-          </h1>
-          <p className="mt-1.5 text-sm text-[#78877f]">
-            Choisissez un client, un domaine et une formule, vérifiez l’aperçu, puis téléchargez le CV en PDF ou en Word.
-          </p>
+      <header className="px-5 pb-4 pt-8 sm:px-8 lg:px-12 lg:pt-10">
+        <div className="mx-auto max-w-[920px]">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[#23352d] sm:text-[30px]">Studio CV</h1>
+          <p className="mt-1 text-sm text-[#78877f]">4 étapes : le client, le contenu (l’IA vous aide), la présentation, l’envoi.</p>
         </div>
-      </main>
-      <ExportCv dossiers={dossiers} />
-      <AssistantIA dossiers={dossiers} />
+      </header>
+      <AssistantCv dossiers={dossiers} />
     </div>
   );
 }
