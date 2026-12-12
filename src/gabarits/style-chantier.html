@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>CV premium - Administration &amp; RH</title><!--STYLE-->
+<style>*{box-sizing:border-box;margin:0;padding:0}body{background:#e5e7eb;font-family:Calibri,'Segoe UI',Arial,sans-serif;color:#2b2b2b;font-size:9.5pt;line-height:1.45}.page{width:210mm;min-height:297mm;margin:10mm auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.2);display:flex;flex-direction:column}@media print{body{background:none}.page{margin:0;box-shadow:none}@page{size:A4;margin:0}}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}ul{list-style:none}article{break-inside:avoid;margin-bottom:3mm}h2{break-after:avoid}
+.head{position:relative;overflow:hidden;background:#1E1B4B;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8mm;padding:11mm 14mm 8mm;border-bottom:1.6mm solid #3730A3}.head:before{content:"";position:absolute;top:0;right:0;width:85mm;height:13mm;background:repeating-linear-gradient(-55deg,#C4B8F0 0 2.2mm,transparent 2.2mm 4.6mm);clip-path:polygon(18% 0,100% 0,100% 100%,0 100%)}
+.head>*{position:relative}h1{font-size:22pt;line-height:1.1;text-transform:uppercase;letter-spacing:.02em}.titre{color:#C4B8F0;font-weight:700;font-size:10.5pt;margin-top:1.5mm}.contact{margin-top:4mm;font-size:8.2pt;color:#d6d6d6}.contact span+span:before{content:"|";margin:0 2.5mm;color:#888}
+.photo{flex:none;width:30mm;height:32mm;border-radius:2mm;background:#666 center/cover;border:1.2mm solid #C4B8F0;margin-top:4mm}
+.cols{flex:1;display:grid;grid-template-columns:1fr 62mm}.main{padding:6mm 8mm 12mm 14mm}.side{background:#EEECFB;padding:6mm 9mm 10mm 7mm;display:flex;flex-direction:column}
+.kpis{display:flex;gap:3mm;margin-bottom:1mm}.kpi{flex:1;border:1.2px solid #3730A3;border-radius:1.5mm;text-align:center;padding:2mm 1.5mm;background:#fff}.kpi b{display:block;font-size:14pt;color:#3730A3;line-height:1.15}.kpi span{font-size:7pt;color:#555}
+.main h2{display:inline-block;background:#3730A3;color:#fff;font-size:8.6pt;text-transform:uppercase;letter-spacing:.05em;border-radius:3mm;padding:.6mm 3.2mm;margin:4.5mm 0 2.5mm}
+.side h2{display:inline-block;background:#1E1B4B;color:#fff;font-size:8pt;text-transform:uppercase;letter-spacing:.05em;border-radius:3mm;padding:.5mm 3mm;margin:4mm 0 2mm}.side section:first-child h2{margin-top:0}
+.profil{text-align:justify}h3{font-size:10pt}h3 small{font-weight:400;color:#666}em{font-size:8.5pt;color:#777}.meta{font-size:8pt;margin-bottom:.4mm}.meta .date{color:#3730A3;font-weight:700}.meta .ent{color:#888;font-style:italic}.meta .date+.ent:before{content:"|";margin:0 2mm;color:#bbb;font-style:normal}
+.puces li{position:relative;padding-left:4mm;margin-top:.7mm}.puces li:before{content:"";position:absolute;left:.4mm;top:1.9mm;width:1.5mm;height:1.5mm;border-radius:50%;background:#3730A3}.real li{position:relative;padding-left:4.5mm;margin-top:1mm}.real li:before{content:"◆";position:absolute;left:0;color:#3730A3;font-size:7.5pt;top:.2mm}
+.side li,.side p{font-size:8.3pt;word-break:break-word}.chips{display:flex;flex-wrap:wrap;gap:1.3mm}.chips li{background:#fff;border:1px solid #d9d2c7;border-radius:4mm;padding:.3mm 2.4mm;font-size:7.6pt}
+.checks li{position:relative;padding-left:4mm;margin-bottom:.6mm}.checks li:before{content:"✓";position:absolute;left:0;color:#1E1B4B;font-weight:700}.dots li{position:relative;padding-left:4mm;margin-bottom:.6mm}.dots li:before{content:"•";position:absolute;left:.5mm;color:#3730A3}
+.sig{margin-top:auto;padding-top:8mm;text-align:center}.sig svg{width:13mm;height:14mm;display:block;margin:0 auto 1mm}.sig span{font-size:6pt;font-weight:700;letter-spacing:.08em;color:#3730A3}</style></head>
+<body><div class="page"><div class="head"><div><h1>{{nom_complet}}</h1>{{#if titre}}<p class="titre">{{titre}}</p>{{/if}}<p class="contact">{{#if telephone}}<span>{{telephone}}</span>{{/if}}{{#if email}}<span>{{email}}</span>{{/if}}{{#if adresse}}<span>{{adresse}}</span>{{/if}}</p></div>{{#if photo}}<div class="photo" style="background-image:url('{{photo}}')"></div>{{/if}}</div>
+<div class="cols"><div class="main">
+{{#if chiffres}}<div class="kpis">{{#each chiffres}}<div class="kpi"><b>{{valeur}}</b>{{#if libelle}}<span>{{libelle}}</span>{{/if}}</div>{{/each}}</div>{{/if}}
+{{#if profil}}<section><h2>Profil</h2><p class="profil">{{*profil}}</p></section>{{/if}}
+{{#if experiences}}<section><h2>Expérience professionnelle</h2>{{#each experiences}}<article><h3>{{poste}}</h3><p class="meta"><span class="date">{{debut}}{{#if fin}} – {{fin}}{{/if}}</span>{{#if entreprise}}<span class="ent">{{entreprise}}</span>{{/if}}</p>{{#if puces}}<ul class="puces">{{#each puces}}<li>{{*.}}</li>{{/each}}</ul>{{/if}}</article>{{/each}}</section>{{/if}}
+{{#if realisations}}<section><h2>Réalisations clés</h2><ul class="real">{{#each realisations}}<li>{{*.}}</li>{{/each}}</ul></section>{{/if}}
+{{#if formations}}<section><h2>Formation</h2>{{#each formations}}<article><h3>{{diplome}}</h3><p class="meta">{{#if annee}}<span class="date">{{annee}}</span>{{/if}}{{#if ecole}}<span class="ent">{{ecole}}</span>{{/if}}</p></article>{{/each}}</section>{{/if}}
+<!--REFS--></div>
+<aside class="side">{{#if competences}}<section><h2>Compétences clés</h2><ul class="chips">{{#each competences}}<li>{{.}}</li>{{/each}}</ul></section>{{/if}}
+{{#if complements}}<section><h2>Logiciels &amp; outils</h2><ul class="checks">{{#each complements}}<li>{{.}}</li>{{/each}}</ul></section>{{/if}}
+{{#if langues}}<section><h2>Langues</h2><ul>{{#each langues}}<li>{{langue}}{{#if niveau}} – {{niveau}}{{/if}}</li>{{/each}}</ul></section>{{/if}}
+{{#if atouts}}<section><h2>Atouts</h2><ul class="dots">{{#each atouts}}<li>{{.}}</li>{{/each}}</ul></section>{{/if}}
+{{#if linkedin}}<section><h2>LinkedIn</h2><p>{{linkedin}}</p></section>{{/if}}
+<!--SIGNATURE--></aside></div></div></body></html>
