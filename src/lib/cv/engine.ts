@@ -51,7 +51,7 @@ export function photoSure(v: unknown): string {
 /** Met en gras les nombres d'un texte déjà échappé (jamais dans une entité comme &#39;). */
 export function chiffresEnGras(html: string): string {
   return html.replace(
-    /(?<![#\w])(?<!\w[+\-])[+\-−]?\d+(?:[.,   ]\d{3})*(?:[.,]\d+)?(?![x×]\d)(?:\s?(?:%|ans?\b|h\b|km\b|mois\b|m²|m2\b|jours?\b|personnes\b|t\b|tonnes\b))?/g,
+    /(?<![#\w])(?<!\w[+\-])[+\-−]?\d+(?:[.,\\u00a0\\u202f ]\d{3})*(?:[.,]\d+)?(?![x×]\d)(?:\s?(?:%|ans?\b|h\b|km\b|mois\b|m²|m2\b|jours?\b|personnes\b|t\b|tonnes\b))?/g,
     (m) => `<b>${m}</b>`,
   );
 }

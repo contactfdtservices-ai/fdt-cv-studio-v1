@@ -7,10 +7,18 @@ type Proposition = {
   profil: string;
   competences: string[];
   missions: { index: number; texte: string }[];
+  chiffres: { valeur: string; libelle: string }[];
+  realisations: string[];
   questions: string[];
 };
 
-export type Application = { profil?: string; competences?: string[]; missions?: { index: number; texte: string }[] };
+export type Application = {
+  profil?: string;
+  competences?: string[];
+  missions?: { index: number; texte: string }[];
+  chiffres?: { valeur: string; libelle: string }[];
+  realisations?: string[];
+};
 
 /** Un bouton : l'IA propose, la personne coche ce qu'elle garde, puis applique. */
 export default function CompleterIA({
@@ -68,12 +76,16 @@ export default function CompleterIA({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "L’IA n’a pas pu proposer de contenu.");
       const r = data.data as Proposition;
+      r.chiffres ??= [];
+      r.realisations ??= [];
       setP(r);
       // Tout est coché par défaut, sauf le profil s'il en existe déjà un.
       setChoix(new Set([
         ...(r.profil && !profil.trim() ? ["profil"] : []),
         ...r.competences.filter((c) => !competences.includes(c)).map((c) => `c:${c}`),
         ...r.missions.map((m) => `m:${m.index}`),
+        ...r.chiffres.map((_, i) => `k:${i}`),
+        ...r.realisations.map((_, i) => `r:${i}`),
       ]));
     } catch (e) {
       setErreur(e instanceof Error ? e.message : "Erreur IA");
@@ -96,6 +108,8 @@ export default function CompleterIA({
       profil: choix.has("profil") ? p.profil : undefined,
       competences: p.competences.filter((c) => choix.has(`c:${c}`)),
       missions: p.missions.filter((m) => choix.has(`m:${m.index}`)),
+      chiffres: p.chiffres.filter((_, i) => choix.has(`k:${i}`)),
+      realisations: p.realisations.filter((_, i) => choix.has(`r:${i}`)),
     });
     setP(null);
   }
@@ -107,7 +121,7 @@ export default function CompleterIA({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[14px] font-semibold text-[#2c3b33]">Compléter avec l’IA</p>
-          <p className="text-xs text-[#7a6a3e]">Profil, compétences et missions rédigés à partir du dossier. Vous choisissez ce que vous gardez.</p>
+          <p className="text-xs text-[#7a6a3e]">Profil, compétences, missions, chiffres clés et réalisations, à partir du dossier. Vous choisissez ce que vous gardez.</p>
         </div>
         <button
           type="button"
@@ -166,6 +180,25 @@ export default function CompleterIA({
               </span>
             </label>
           ))}
+          {(p.chiffres.length > 0 || p.realisations.length > 0) && (
+            <div className="rounded-lg bg-white p-3">
+              <p className="mb-2 text-xs font-semibold text-[#526158]">Chiffres clés et réalisations (tirés du texte du client)</p>
+              <div className="space-y-1.5">
+                {p.chiffres.map((c, i) => (
+                  <label key={`k${i}`} className="flex gap-2 text-sm text-[#26342e]">
+                    <input type="checkbox" checked={choix.has(`k:${i}`)} onChange={() => basculer(`k:${i}`)} className={case_} />
+                    <span><strong>{c.valeur}</strong> {c.libelle}</span>
+                  </label>
+                ))}
+                {p.realisations.map((t, i) => (
+                  <label key={`r${i}`} className="flex gap-2 text-sm text-[#26342e]">
+                    <input type="checkbox" checked={choix.has(`r:${i}`)} onChange={() => basculer(`r:${i}`)} className={case_} />
+                    <span>◆ {t}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           {p.questions.length > 0 && (
             <div className="rounded-lg border border-dashed border-[#cbd8ce] bg-white p-3">
               <p className="text-xs font-semibold text-[#526158]">À demander au client pour un CV plus fort</p>
