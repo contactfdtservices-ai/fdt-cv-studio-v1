@@ -1,11 +1,12 @@
 // Moteur de gabarits : {{champ}}, {{.}}, {{#each liste}}…{{/each}}, {{#if champ}}…{{/if}}
+// {{*champ}} : comme {{champ}}, avec les chiffres en gras (ajoutés après l'échappement, donc sans risque).
 // Tout est échappé (HTML). Aucune évaluation de code : pas d'injection possible via les données.
 type Noeud =
   | { t: "txt"; v: string }
-  | { t: "var"; k: string }
+  | { t: "var"; k: string; gras?: boolean }
   | { t: "each" | "if"; k: string; enfants: Noeud[] };
 
-const TOKEN = /\{\{#(each|if)\s+(\w+)\}\}|\{\{\/(each|if)\}\}|\{\{(\.|\w+)\}\}/g;
+const TOKEN = /\{\{#(each|if)\s+(\w+)\}\}|\{\{\/(each|if)\}\}|\{\{(\*?)(\.|\w+)\}\}/g;
 
 export function analyser(src: string): Noeud[] {
   const racine: Noeud[] = [];
@@ -23,7 +24,7 @@ export function analyser(src: string): Noeud[] {
       if (pile.length < 2 || pile[pile.length - 1].type !== m[3]) throw new Error(`Balise {{/${m[3]}}} inattendue`);
       pile.pop();
     } else {
-      haut.enfants.push({ t: "var", k: m[4] });
+      haut.enfants.push({ t: "var", k: m[5], gras: m[4] === "*" });
     }
   }
   if (pile.length !== 1) throw new Error("Balise non fermée dans le gabarit");
@@ -45,6 +46,14 @@ export function photoSure(v: unknown): string {
   if (typeof v !== "string") return "";
   const ok = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || /^https:\/\/[^\s'"()\\]+$/.test(v);
   return ok ? v : "";
+}
+
+/** Met en gras les nombres d'un texte déjà échappé (jamais dans une entité comme &#39;). */
+export function chiffresEnGras(html: string): string {
+  return html.replace(
+    /(?<![#\w])(?<!\w[+\-])[+\-−]?\d+(?:[.,   ]\d{3})*(?:[.,]\d+)?(?![x×]\d)(?:\s?(?:%|ans?\b|h\b|km\b|mois\b|m²|m2\b|jours?\b|personnes\b|t\b|tonnes\b))?/g,
+    (m) => `<b>${m}</b>`,
+  );
 }
 
 type Ctx = unknown[];
@@ -70,7 +79,8 @@ function rendre(noeuds: Noeud[], ctx: Ctx): string {
     if (n.t === "txt") out += n.v;
     else if (n.t === "var") {
       const v = chercher(ctx, n.k);
-      out += v == null ? "" : echapper(String(v)).replace(/\r?\n/g, "<br>");
+      const e = v == null ? "" : echapper(String(v)).replace(/\r?\n/g, "<br>");
+      out += n.gras ? chiffresEnGras(e) : e;
     } else if (n.t === "if") {
       if (vrai(chercher(ctx, n.k))) out += rendre(n.enfants, ctx);
     } else {

@@ -114,11 +114,13 @@ export function tacheCompleter(body: Record<string, unknown>): TacheJson | null 
   return {
     maxTokens: 4000,
     system: `Tâche : aider à compléter un CV pour le marché de l'emploi en Guinée. ${JSON_SEUL}
-Forme attendue : {"profil":"","competences":[""],"missions":[{"index":0,"texte":"- ..."}],"questions":[""]}
+Forme attendue : {"profil":"","competences":[""],"missions":[{"index":0,"texte":"- ..."}],"chiffres":[{"valeur":"","libelle":""}],"realisations":[""],"questions":[""]}
 Règles :
 - profil : 3 phrases au plus. Domaine, nombre d'années d'expérience calculé à partir des dates, poste visé. Aucune qualité ni résultat qui ne soit pas écrit.
 - competences : 4 à 8 compétences courtes, chacune visible dans un intitulé de poste, une mission ou un diplôme fournis. Aucune autre.
 - missions : pour chaque expérience qui a des missions écrites, réécris-les en 3 à 5 puces "- " qui commencent par un verbe d'action au présent. Garde tous les chiffres écrits, n'en ajoute aucun. index = numéro entre crochets.
+- chiffres : 0 à 3 chiffres clés pour le haut du CV, ex. {"valeur":"40","libelle":"opérateurs encadrés"} ou {"valeur":"6 ans","libelle":"d'expérience"}. Uniquement des nombres écrits dans le texte fourni, ou les années d'expérience calculées à partir des dates.
+- realisations : 0 à 3 résultats concrets (une phrase courte), repris des missions ou des réponses du client, avec leur chiffre s'il est écrit. Aucun résultat qui ne soit pas écrit.
 - questions : 2 à 5 questions courtes à poser au client pour rendre le CV plus fort (chiffres, outils, résultats, missions manquantes).
 - Les « réponses du client » sont des faits donnés par le client : tu peux les utiliser pour le profil, les compétences et les missions.`,
     prompt: `Poste visé : ${chaine(body.poste, 150)}\nProfil actuel : ${anonymiser(chaine(body.profil, 800)) || "aucun"}\nCompétences actuelles : ${chaines(body.competences, 15).join(" ; ") || "aucune"}\n\nExpériences :\n${experiences.join("\n\n") || "aucune"}\n\nFormations :\n${formations.join("\n") || "aucune"}${notes ? `\n\nRéponses du client :\n${notes}` : ""}`,

@@ -16,8 +16,8 @@ function lignes(texte: string): Paragraph[] {
 }
 
 const LIBELLES = {
-  fr: { profil: "Profil", exp: "Expérience professionnelle", form: "Formation", comp: "Compétences", compl: "Certifications et outils", langues: "Langues", refs: "Références" },
-  en: { profil: "Profile", exp: "Professional experience", form: "Education", comp: "Skills", compl: "Certifications and tools", langues: "Languages", refs: "References" },
+  fr: { profil: "Profil", exp: "Expérience professionnelle", real: "Réalisations clés", form: "Formation", comp: "Compétences", compl: "Certifications et outils", langues: "Langues", atouts: "Atouts", refs: "Références" },
+  en: { profil: "Profile", exp: "Professional experience", real: "Key achievements", form: "Education", comp: "Skills", compl: "Certifications and tools", langues: "Languages", atouts: "Strengths", refs: "References" },
 };
 
 /** Word simple et modifiable : vrais titres, vraies puces, aucun tableau ni zone de texte. */
@@ -35,8 +35,20 @@ export async function cvVersWord(cv: CvData, domaine: Domaine, langue: LangueCv 
 
   e.push(new Paragraph({ heading: "Heading1", children: [new TextRun({ text: cv.nom_complet, bold: true, font: POLICE, size: 48, color: accent })] }));
   if (cv.titre) e.push(new Paragraph({ children: [new TextRun({ text: cv.titre, font: POLICE, size: 26, bold: true })], spacing: { after: 60 } }));
-  const contact = [cv.telephone, cv.email, cv.adresse].filter(Boolean).join("  |  ");
+  const contact = [cv.telephone, cv.email, cv.adresse, cv.linkedin].filter(Boolean).join("  |  ");
   if (contact) e.push(new Paragraph({ children: [new TextRun({ text: contact, font: POLICE, size: 20, color: "555555" })] }));
+
+  // Chiffres clés sur une ligne : « 9 ans en maintenance · 50 équipements suivis »
+  if (cv.chiffres?.length) {
+    e.push(new Paragraph({
+      spacing: { before: 160 },
+      children: cv.chiffres.flatMap((c, i) => [
+        ...(i > 0 ? [new TextRun({ text: "   ·   ", font: POLICE, size: 21, color: accent })] : []),
+        new TextRun({ text: c.valeur, bold: true, font: POLICE, size: 24, color: accent }),
+        ...(c.libelle ? [new TextRun({ text: ` ${c.libelle}`, font: POLICE, size: 21 })] : []),
+      ]),
+    }));
+  }
 
   if (cv.profil) e.push(titre(L.profil), ...lignes(cv.profil));
 
@@ -56,6 +68,12 @@ export async function cvVersWord(cv: CvData, domaine: Domaine, langue: LangueCv 
     }
   }
 
+  const puces = (t: string, l?: string[]) => {
+    if (!l?.length) return;
+    e.push(titre(t), ...l.map((x) => new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: x, font: POLICE, size: 21 })] })));
+  };
+  puces(L.real, cv.realisations);
+
   if (cv.formations?.length) {
     e.push(titre(L.form));
     for (const f of cv.formations) {
@@ -70,10 +88,6 @@ export async function cvVersWord(cv: CvData, domaine: Domaine, langue: LangueCv 
     }
   }
 
-  const puces = (t: string, l?: string[]) => {
-    if (!l?.length) return;
-    e.push(titre(t), ...l.map((x) => new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: x, font: POLICE, size: 21 })] })));
-  };
   puces(L.comp, cv.competences);
   puces(L.compl, cv.complements);
 
@@ -83,6 +97,7 @@ export async function cvVersWord(cv: CvData, domaine: Domaine, langue: LangueCv 
       e.push(new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: l.niveau ? `${l.langue} — ${l.niveau}` : l.langue, font: POLICE, size: 21 })] }));
     }
   }
+  puces(L.atouts, cv.atouts);
 
   if (cv.references?.length) {
     e.push(titre(L.refs));
