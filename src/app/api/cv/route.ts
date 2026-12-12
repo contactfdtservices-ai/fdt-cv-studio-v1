@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
-import { estDomaine, estFormule, htmlCv, nettoyer } from "../../../lib/cv/gabarits";
+import { estDomaine, estFormule, estStyle, htmlCv, nettoyer } from "../../../lib/cv/gabarits";
 import { htmlVersPdf } from "../../../lib/cv/pdf";
 import { cvVersWord } from "../../../lib/cv/word";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const TYPES = {
   pdf: "application/pdf",
@@ -9,7 +12,7 @@ const TYPES = {
   html: "text/html; charset=utf-8",
 } as const;
 
-/** POST { domaine, formule, format: "pdf"|"docx"|"html", langue?: "fr"|"en", cv: {...} } -> fichier */
+/** POST { domaine, formule, style?, format: "pdf"|"docx"|"html", langue?: "fr"|"en", cv: {...} } -> fichier */
 export async function POST(req: Request) {
   let b: Record<string, unknown>;
   try {
@@ -29,7 +32,7 @@ export async function POST(req: Request) {
     let corps: Buffer | string;
     if (format === "docx") corps = await cvVersWord(cv, b.domaine, langue);
     else {
-      const html = await htmlCv(b.domaine, b.formule, cv, langue);
+      const html = await htmlCv(b.domaine, b.formule, cv, langue, estStyle(b.style) ? b.style : "bandeau");
       corps = format === "pdf" ? await htmlVersPdf(html) : html;
     }
     const nom = (langue === "en" ? "CV-EN-" : "CV-") + cv.nom_complet.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");

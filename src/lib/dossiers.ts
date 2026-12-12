@@ -25,6 +25,14 @@ export type Dossier = DossierSummary & {
   referents?: { nom: string; fonction?: string; contact?: string }[] | null;
   domaine?: string | null;
   formule?: string | null;
+  /** Colonnes ajoutées le 2026-12-10 (styles Premium) */
+  style?: string | null;
+  linkedin?: string | null;
+  chiffres?: { valeur: string; libelle?: string }[] | null;
+  realisations?: string[] | null;
+  atouts?: string[] | null;
+  niveaux?: Record<string, number> | null;
+  signature?: boolean | null;
 };
 
 export type Experience = {
