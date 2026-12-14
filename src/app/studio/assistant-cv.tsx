@@ -67,15 +67,25 @@ function depuisDossier(d: Dossier): Extra {
 /** Valeurs inconnues (ancienne version, brouillon abîmé) remplacées par des valeurs sûres. */
 function valider(x: Extra): Extra {
   const domaine = DOMAINES.some(([v]) => v === x.domaine) ? x.domaine : "admin";
+  // L'appli de tarifs écrit « Premium », le Studio « premium » : même formule.
+  const formule = String(x.formule ?? "").trim().toLowerCase();
   return {
     ...x,
     domaine,
-    formule: FORMULES.some(([v]) => v === x.formule) ? x.formule : "standard",
+    formule: FORMULES.some(([v]) => v === formule) ? formule : "standard",
     style: STYLES.some(([v]) => v === x.style) ? x.style : STYLE_PAR_DOMAINE[domaine] ?? "centre",
     niveaux: x.niveaux && typeof x.niveaux === "object" ? x.niveaux : {},
     signature: x.signature !== false,
     missions: Array.isArray(x.missions) ? x.missions : [],
   };
+}
+
+/** Écriture de la formule dans la base, sans changer ce que l'appli de tarifs a enregistré. */
+const FORMULE_BASE: Record<string, string> = { essentiel: "Essentiel", standard: "Standard", premium: "Premium", ong: "ONG" };
+function formulePourBase(avant: string | null | undefined, choisie: string): string | null {
+  if (avant && avant.trim().toLowerCase() === choisie) return avant;
+  if (!avant && choisie === "standard") return null;
+  return FORMULE_BASE[choisie] ?? choisie;
 }
 
 const languesDe = (x: Extra) =>
@@ -186,6 +196,21 @@ export default function AssistantCv({ dossiers }: { dossiers: Dossier[] }) {
     } catch {
       setExtra(valider(depart));
     }
+    // Dossiers de démonstration : portrait fictif de public/demo, s'il n'y a pas déjà une photo.
+    const source = (dossier as Dossier & { source?: string | null }).source;
+    if (source === "demo" && dossier.email) {
+      const slug = dossier.email.split("@")[0].toLowerCase().replace(/[^a-z0-9.-]/g, "");
+      // Portrait illustré (SVG) converti en JPEG : seul format de photo accepté par les gabarits.
+      const img = new Image();
+      img.onload = () => {
+        const toile = document.createElement("canvas");
+        toile.width = toile.height = 400;
+        toile.getContext("2d")?.drawImage(img, 0, 0, 400, 400);
+        const photo = toile.toDataURL("image/jpeg", 0.85);
+        setExtra((x) => (x.photo ? x : { ...x, photo }));
+      };
+      img.src = `/demo/${slug}.svg`;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle]);
 
@@ -252,7 +277,7 @@ export default function AssistantCv({ dossiers }: { dossiers: Dossier[] }) {
     setEnCours("save");
     const champs: Partial<Dossier> = {
       domaine: extra.domaine,
-      formule: extra.formule,
+      formule: formulePourBase(dossier.formule, extra.formule),
       style: extra.style,
       linkedin: extra.linkedin.trim() || null,
       chiffres: chiffresDe(extra),
