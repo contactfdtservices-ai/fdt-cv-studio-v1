@@ -35,10 +35,12 @@ export async function POST(req: Request) {
       corps = format === "pdf" ? await htmlVersPdf(html) : html;
     }
     const nom = (langue === "en" ? "CV-EN-" : "CV-") + cv.nom_complet.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+    // En-tête HTTP en ASCII seulement (« Sékou » ferait échouer la réponse) ; le vrai nom passe par filename*.
+    const ascii = nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9-]/g, "");
     return new NextResponse(typeof corps === "string" ? corps : new Uint8Array(corps), {
       headers: {
         "Content-Type": TYPES[format],
-        "Content-Disposition": `attachment; filename="${nom}.${format}"`,
+        "Content-Disposition": `attachment; filename="${ascii}.${format}"; filename*=UTF-8''${encodeURIComponent(nom)}.${format}`,
         "Cache-Control": "no-store",
       },
     });
