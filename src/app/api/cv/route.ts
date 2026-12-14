@@ -3,7 +3,6 @@ import { estDomaine, estFormule, estStyle, htmlCv, nettoyer } from "../../../lib
 import { htmlVersPdf } from "../../../lib/cv/pdf";
 import { cvVersWord } from "../../../lib/cv/word";
 
-export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const TYPES = {
