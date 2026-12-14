@@ -64,6 +64,20 @@ function depuisDossier(d: Dossier): Extra {
   };
 }
 
+/** Valeurs inconnues (ancienne version, brouillon abîmé) remplacées par des valeurs sûres. */
+function valider(x: Extra): Extra {
+  const domaine = DOMAINES.some(([v]) => v === x.domaine) ? x.domaine : "admin";
+  return {
+    ...x,
+    domaine,
+    formule: FORMULES.some(([v]) => v === x.formule) ? x.formule : "standard",
+    style: STYLES.some(([v]) => v === x.style) ? x.style : STYLE_PAR_DOMAINE[domaine] ?? "centre",
+    niveaux: x.niveaux && typeof x.niveaux === "object" ? x.niveaux : {},
+    signature: x.signature !== false,
+    missions: Array.isArray(x.missions) ? x.missions : [],
+  };
+}
+
 const languesDe = (x: Extra) =>
   lignes(x.langues).map((l) => {
     const [langue, ...reste] = l.split(/\s+(?:—|–|-|:)\s+|\s*:\s*/);
@@ -132,7 +146,7 @@ export default function AssistantCv({ dossiers }: { dossiers: Dossier[] }) {
   const [majs, setMajs] = useState<Record<string, Partial<Dossier>>>({});
   const base = dossiers[index];
   const dossier = base ? ({ ...base, ...(base.id ? majs[base.id] : {}) } as Dossier) : undefined;
-  const [extra, setExtra] = useState<Extra>(() => (dossier ? depuisDossier(dossier) : ({} as Extra)));
+  const [extra, setExtra] = useState<Extra>(() => (dossier ? valider(depuisDossier(dossier)) : ({} as Extra)));
   const [modifie, setModifie] = useState(false);
   const [plus, setPlus] = useState(false);
   const [voirManques, setVoirManques] = useState(false);
@@ -168,9 +182,9 @@ export default function AssistantCv({ dossiers }: { dossiers: Dossier[] }) {
     const depart = depuisDossier(dossier);
     try {
       const brut = localStorage.getItem(cle);
-      setExtra(brut ? { ...depart, ...JSON.parse(brut) } : depart);
+      setExtra(valider(brut ? { ...depart, ...JSON.parse(brut) } : depart));
     } catch {
-      setExtra(depart);
+      setExtra(valider(depart));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle]);
