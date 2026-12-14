@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgb(224 184 76 / 0.35);
+}
+
+@media print {
+  aside {
+    display: none;
+  }
+}

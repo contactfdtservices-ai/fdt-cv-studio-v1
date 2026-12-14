@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>CV premium - Administration &amp; RH</title><!--STYLE-->
+<style>*{box-sizing:border-box;margin:0;padding:0}body{background:#e5e7eb;font-family:Calibri,'Segoe UI',Arial,sans-serif;color:#2b2b2b;font-size:9.5pt;line-height:1.45}.page{width:210mm;min-height:297mm;margin:10mm auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.2);display:grid;grid-template-columns:62mm 1fr}@media print{body{background:none}.page{margin:0;box-shadow:none}@page{size:A4;margin:0}}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}ul{list-style:none}article{break-inside:avoid;margin-bottom:3mm}h2{break-after:avoid}
+.side{background:#1E1B4B;color:#fff;padding:12mm 7mm 10mm;display:flex;flex-direction:column}.photo{width:34mm;height:34mm;border-radius:50%;margin:0 auto 5mm;background:#666 center/cover;border:1.1mm solid #C4B8F0}
+.side h2{font-size:8.5pt;text-transform:uppercase;letter-spacing:.07em;color:#C4B8F0;border-bottom:1px solid #C4B8F0;padding-bottom:1.1mm;margin:4.5mm 0 2mm}.side p,.side li{font-size:8.2pt;word-break:break-word}.side p{margin-bottom:.6mm}
+.chips{display:flex;flex-wrap:wrap;gap:1.3mm}.chips li{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);border-radius:4mm;padding:.3mm 2.4mm;font-size:7.6pt}
+.checks li{position:relative;padding-left:4mm;margin-bottom:.6mm}.checks li:before{content:"✓";position:absolute;left:0;color:#C4B8F0;font-weight:700}.dots li{position:relative;padding-left:4mm;margin-bottom:.6mm}.dots li:before{content:"•";position:absolute;left:.5mm;color:#C4B8F0}
+.sig{margin-top:auto;padding-top:8mm;text-align:center}.sig svg{width:13mm;height:14mm;display:block;margin:0 auto 1mm}.sig span{font-size:6pt;font-weight:700;letter-spacing:.08em;color:#C4B8F0}
+.main{padding:12mm 12mm 12mm 9mm}h1{font-size:22pt;line-height:1.1;text-transform:uppercase;color:#1E1B4B;letter-spacing:.02em}.titre{color:#3730A3;font-weight:700;font-size:10.5pt;margin-top:1.5mm}
+.kpis{display:flex;gap:3mm;margin:5mm 0 1mm}.kpi{flex:1;background:#EEECFB;border-radius:1.5mm;text-align:center;padding:2.2mm 1.5mm}.kpi b{display:block;font-size:14pt;color:#3730A3;line-height:1.15}.kpi span{font-size:7pt;color:#555}
+.main h2{font-size:9.5pt;text-transform:uppercase;letter-spacing:.06em;color:#1E1B4B;border-left:1mm solid #3730A3;padding-left:2.5mm;margin:5mm 0 2.5mm;line-height:1.2}.main h2:after{content:"";display:block;height:1px;background:#e2e2e2;margin:1.8mm 0 0 -3.5mm}
+.profil{text-align:justify}.ligne{display:flex;justify-content:space-between;gap:4mm;align-items:baseline}h3{font-size:10pt;color:#1E1B4B}h3 small{font-weight:400;color:#666}em{font-size:8.5pt;color:#777}.date{font-size:8pt;color:#3730A3;white-space:nowrap;font-weight:700}.ent{font-size:8.5pt;color:#888;font-style:italic}
+.puces li{position:relative;padding-left:4mm;margin-top:.7mm}.puces li:before{content:"";position:absolute;left:.4mm;top:1.9mm;width:1.5mm;height:1.5mm;border-radius:50%;background:#3730A3}.real li{position:relative;padding-left:4.5mm;margin-top:1mm}.real li:before{content:"◆";position:absolute;left:0;color:#3730A3;font-size:7.5pt;top:.2mm}</style></head>
+<body><div class="page"><aside class="side">{{#if photo}}<div class="photo" style="background-image:url('{{photo}}')"></div>{{/if}}
+<h2>Contact</h2>{{#if telephone}}<p>{{telephone}}</p>{{/if}}{{#if email}}<p>{{email}}</p>{{/if}}{{#if adresse}}<p>{{adresse}}</p>{{/if}}{{#if linkedin}}<p>{{linkedin}}</p>{{/if}}
+{{#if competences}}<h2>Compétences clés</h2><ul class="chips">{{#each competences}}<li>{{.}}</li>{{/each}}</ul>{{/if}}
+{{#if complements}}<h2>Logiciels &amp; outils</h2><ul class="checks">{{#each complements}}<li>{{.}}</li>{{/each}}</ul>{{/if}}
+{{#if langues}}<h2>Langues</h2><ul>{{#each langues}}<li>{{langue}}{{#if niveau}} – {{niveau}}{{/if}}</li>{{/each}}</ul>{{/if}}
+{{#if atouts}}<h2>Atouts</h2><ul class="dots">{{#each atouts}}<li>{{.}}</li>{{/each}}</ul>{{/if}}
+<!--SIGNATURE--></aside>
+<div class="main"><h1>{{nom_complet}}</h1>{{#if titre}}<p class="titre">{{titre}}</p>{{/if}}
+{{#if chiffres}}<div class="kpis">{{#each chiffres}}<div class="kpi"><b>{{valeur}}</b>{{#if libelle}}<span>{{libelle}}</span>{{/if}}</div>{{/each}}</div>{{/if}}
+{{#if profil}}<section><h2>Profil</h2><p class="profil">{{*profil}}</p></section>{{/if}}
+{{#if experiences}}<section><h2>Expérience professionnelle</h2>{{#each experiences}}<article><div class="ligne"><h3>{{poste}}</h3><span class="date">{{debut}}{{#if fin}} – {{fin}}{{/if}}</span></div>{{#if entreprise}}<p class="ent">{{entreprise}}</p>{{/if}}{{#if puces}}<ul class="puces">{{#each puces}}<li>{{*.}}</li>{{/each}}</ul>{{/if}}</article>{{/each}}</section>{{/if}}
+{{#if realisations}}<section><h2>Réalisations clés</h2><ul class="real">{{#each realisations}}<li>{{*.}}</li>{{/each}}</ul></section>{{/if}}
+{{#if formations}}<section><h2>Formation</h2>{{#each formations}}<article><div class="ligne"><h3>{{diplome}}</h3>{{#if annee}}<span class="date">{{annee}}</span>{{/if}}</div>{{#if ecole}}<p class="ent">{{ecole}}</p>{{/if}}</article>{{/each}}</section>{{/if}}
+<!--REFS--></div></div></body></html>
