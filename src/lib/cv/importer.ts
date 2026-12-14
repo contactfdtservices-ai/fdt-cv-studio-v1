@@ -3,7 +3,7 @@ import { chaine, chaines, mois } from "../ai/json";
 /** Texte d'un PDF (côté serveur). Les PDF scannés (images) ne contiennent pas de texte. */
 export async function texteDuPdf(octets: Uint8Array): Promise<string> {
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const tache = getDocument({ data: octets, useSystemFonts: true, isEvalSupported: false });
+  const tache = getDocument({ data: octets, useSystemFonts: true });
   const doc = await tache.promise;
   let texte = "";
   for (let i = 1; i <= Math.min(doc.numPages, 5); i++) {
