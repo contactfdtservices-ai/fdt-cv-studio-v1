@@ -1,0 +1,8 @@
+node_modules
+.next
+out
+.git
+# Secrets et données locales : ne jamais les mettre dans l'image
+.env*
+data
+*.log
